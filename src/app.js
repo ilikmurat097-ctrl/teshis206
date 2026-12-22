@@ -1,0 +1,215 @@
+(function () {
+'use strict';
+const { Elm, ObdError, ACIKLA, PID, bulgular, guvenliMi } = OBD, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const depo = { al(k, v) { try { const x = localStorage.getItem('t206_' + k); return x ? JSON.parse(x) : v; } catch (_) { return v; } }, koy(k, v) { try { localStorage.setItem('t206_' + k, JSON.stringify(v)); } catch (_) {} } };
+const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.obd, yolla = o => native && native.postMessage(o);
+
+/* iPhone tarafindaki TCP baglantisi */
+class Yerel {
+  connect(host, port) {
+    return new Promise((ok, red) => {
+      const saat = setTimeout(() => { yolla({ op: 'kapat' }); bit(red, new ObdError('AG')); }, 20000);
+      const bit = (f, x) => { clearTimeout(saat); this.b = null; f(x); };
+      this.b = { ok: () => bit(ok), red: () => bit(red, new ObdError('AG')) };
+      window.__obd = { veri: s => this.ondata(s), durum: s => { if (s === 'hazir') this.b && this.b.ok(); else if (s === 'bekliyor') adim('iPhone “Yerel Ağ” izni sorarsa İzin Ver’e bas'); else if (this.b) this.b.red(); else this.onclose(); } };
+      yolla({ op: 'baglan', host, port });
+    });
+  }
+  send(s) { yolla({ op: 'gonder', veri: s }); }
+  close() { yolla({ op: 'kapat' }); }
+}
+const S = { sek: 'durum', hal: 'yok', demo: false, elm: null, sim: null, bilgi: null, v: {}, volt: null, sasi: null, kod: null, bek: null, don: null, haz: null, rap: null, hata: null, adim: '', is: null, gec: {}, sec: '0C', kay: null, kopuk: 0, aku: null };
+const ayar = Object.assign({ host: '192.168.0.10', port: 35000, protokol: 'oto' }, depo.al('ayar', {})); let kayitlar = depo.al('kayit', []); const gunluk = [];
+const log = (y, s) => { gunluk.push(new Date().toTimeString().slice(0, 8) + ' ' + y + ' ' + s); if (gunluk.length > 1500) gunluk.shift(); };
+const bekle = ms => new Promise(r => setTimeout(r, ms)), hataMetni = e => ACIKLA[e.kod] || 'Beklenmeyen hata: ' + e.message, fmt = (p, v) => v === null || v === undefined ? '–' : v.toFixed(PID[p][6]).replace('.', ',');
+const V = v => v === null || v === undefined ? '–' : v.toFixed(1).replace('.', ',') + ' V', tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+function adim(t) { S.adim = t; const e = $('#adim'); if (e) e.textContent = t; ustYaz(); }
+function ustYaz() { $('#ust').textContent = S.hal === 'bagli' ? (S.demo ? 'Demo araba, gerçek veri değil' : S.kopuk > 2 ? 'Beyin susuyor, kontak açık mı?' : 'Bağlı, ' + (S.elm.can ? 'CAN' : 'K-line')) : S.hal === 'baglaniyor' ? S.adim : 'Bağlı değil'; }
+
+async function baglan(demo) {
+  if (S.hal !== 'yok') return; S.demo = demo; S.hal = 'baglaniyor'; S.hata = null; S.v = {}; S.gec = {}; S.kod = S.bek = S.don = S.haz = S.rap = S.sasi = null; S.kopuk = 0;
+  S.sim = demo ? new Sim() : null; const elm = S.elm = new Elm(demo ? S.sim : new Yerel(), log); elm.onKopma = () => kopar(ACIKLA.KOPTU); ciz(); yolla({ op: 'uyanik', acik: true });
+  try {
+    await elm.baglan({ host: ayar.host, port: ayar.port, protokol: demo ? 'oto' : ayar.protokol, adim }); if (S.elm !== elm) return;
+    S.hal = 'bagli'; S.volt = await elm.voltaj().catch(() => null); if (S.elm !== elm) return;
+    S.sec = elm.olcumler().includes('0C') ? '0C' : elm.olcumler()[0]; ciz(); dongu(elm);
+  } catch (e) { if (S.elm === elm) kopar(hataMetni(e)); }
+}
+function kopar(neden) { const e = S.elm; S.elm = null; S.hal = 'yok'; S.is = null; S.aku = null; S.hata = neden || null; if (S.kay) kaydiBitir(); yolla({ op: 'uyanik', acik: false }); if (e) { e.onKopma = null; try { e.kapat(); } catch (_) {} } if ($('#d').open) $('#d').close(); ciz(); }
+
+/* Canli okuma: devir ve secili deger her turda, digerleri sirayla */
+async function dongu(elm) {
+  let i = 0, tur = 0;
+  while (S.elm === elm && S.hal === 'bagli') {
+    if (S.is || document.hidden) { await bekle(200); continue; }
+    const hepsi = elm.olcumler(), on = [...new Set(['0C', S.sec])].filter(p => hepsi.includes(p)), diger = hepsi.filter(p => !on.includes(p));
+    const sira = [...on]; for (let k = 0; k < 2 && diger.length; k++) sira.push(diger[i++ % diger.length]);
+    for (const p of sira) {
+      if (S.elm !== elm || S.is) break;
+      try { const v = await elm.oku(p); if (v !== null) { S.v[p] = v; (S.gec[p] = S.gec[p] || []).push([Date.now(), v]); if (S.gec[p].length > 600) S.gec[p].shift(); if (S.kay) S.kay.satir.push([Date.now(), p, v]); } if (S.kopuk) { S.kopuk = 0; ustYaz(); } }
+      catch (e) { if (e.kod === 'KOPTU') return; S.kopuk++; if (S.kopuk === 3) { S.v = {}; ustYaz(); guncelle(); } if (S.kopuk > 2) await bekle(1200); }
+      guncelle();
+    }
+    if (tur++ % 8 === 0 && S.elm === elm && !S.is) S.volt = await elm.voltaj().catch(() => S.volt);
+    if (S.demo) await bekle(60);
+  }
+}
+async function gorev(ad, f) {
+  if (S.is || S.hal !== 'bagli') return; const elm = S.elm; S.is = ad; ciz();
+  try { await f(elm); } catch (e) { if (S.elm === elm) { S.is = null; mesaj('Olmadı', hataMetni(e)); } } finally { if (S.elm === elm) { S.is = null; ciz(); } }
+}
+async function kodOku(elm) { adim('Arıza kodları okunuyor'); S.kod = await elm.kodlar(); adim('Bekleyen kodlar okunuyor'); S.bek = await elm.bekleyenKodlar(); adim('Arıza anı okunuyor'); S.don = await elm.donmus(); S.haz = await elm.durum().catch(() => null); }
+function raporYap() { return { t: Date.now(), demo: S.demo, sasi: S.sasi, kod: S.kod, bek: S.bek, don: S.don, haz: S.haz, volt: S.volt, v: Object.assign({}, S.v), bul: bulgular({ kodlar: S.kod, bekleyen: S.bek || [], v: S.v, volt: S.volt, DTC }) }; }
+function kaydet(r, ad) { r.ad = ad; kayitlar.unshift(r); kayitlar = kayitlar.slice(0, 60); depo.koy('kayit', kayitlar); }
+const muayene = () => gorev('muayene', async elm => {
+  await kodOku(elm); if (!S.sasi) { adim('Şasi numarası okunuyor'); S.sasi = await elm.sasi(); }
+  S.volt = await elm.voltaj().catch(() => null); S.v = {};
+  for (const p of elm.olcumler()) { adim(PID[p][0] + ' okunuyor'); try { const v = await elm.oku(p); if (v !== null) S.v[p] = v; } catch (e) { if (e.kod === 'KOPTU') throw e; } }
+  S.rap = raporYap(); kaydet(S.rap, 'Tam kontrol');
+});
+const oku = () => gorev('oku', kodOku);
+function silSor() {
+  pencere(`<h2>Arıza kodları silinsin mi?</h2><p>Silmeden önce şimdiki kodlar Kayıtlar’a yazılır.</p><ul style="margin:0;padding-left:22px"><li>Motor kapalı, kontak açık olmalı.</li><li>Arıza anı bilgisi de silinir.</li><li>Arıza giderilmediyse kod geri gelir.</li></ul><button class="ana teh" data-a="sil">Kodları sil</button><button class="yan" data-a="kapat">Vazgeç</button>`);
+}
+const sil = () => gorev('sil', async elm => {
+  if (S.kod && (S.kod.length || (S.bek || []).length)) kaydet(raporYap(), 'Silmeden önce');
+  if (S.demo) S.sim.o.calisiyor = false;
+  const once = [...S.kod || []]; adim('Kodlar siliniyor'); await elm.sil(); await bekle(S.demo ? 300 : 2500); S.rap = null; await kodOku(elm);
+  if (S.demo) S.sim.o.calisiyor = true;
+  const geri = S.kod.filter(k => once.includes(k)); S.is = null;
+  mesaj(S.kod.length ? 'Bazı kodlar duruyor' : 'Kodlar silindi', S.kod.length ? (geri.length ? geri.join(', ') + ' hemen geri geldi. Bu arıza şu an devam ediyor, önce onarım gerekir.' : 'Yeni kod görüldü: ' + S.kod.join(', ')) : 'Beyni tekrar okudum, kayıtlı arıza yok. Biraz yol yaptıktan sonra bir daha oku.');
+});
+
+/* Aku testi: ATRV adaptorun kendi olcumudur, beyin mars sirasinda sussa da calisir */
+async function akuTest() {
+  if (S.is || S.hal !== 'bagli') return; const elm = S.elm; S.is = 'aku'; const a = S.aku = { asama: 'dinlen', iz: [], min: null, bas: null, son: null }; ciz();
+  try {
+    if (S.demo) S.sim.o.calisiyor = false;
+    else { let d = null; try { d = await elm.oku('0C'); } catch (e) { if (e.kod === 'KOPTU') throw e; } if (d > 0) { S.is = null; S.aku = null; ciz(); return mesaj('Motor çalışıyor', 'Motoru durdur, kontağı açık bırak ve testi yeniden başlat.'); } }
+    const olc = async () => { const v = await elm.voltaj().catch(e => { if (e.kod === 'KOPTU') throw e; return null; }); if (v) { a.iz.push([Date.now(), v]); akuYaz(v); } return v; };
+    const ilk = []; for (let k = 0; k < 8 && S.aku === a; k++) { const v = await olc(); if (v) ilk.push(v); await bekle(200); }
+    if (S.aku !== a) return; if (!ilk.length) throw new ObdError('ZAMAN'); a.bas = ilk.sort((x, y) => x - y)[ilk.length >> 1]; a.asama = 'mars'; ciz(); if (S.demo) setTimeout(() => { S.sim.o.mars = Date.now(); }, 1500);
+    const t0 = Date.now(); let dus = 0; a.min = a.bas;
+    while (Date.now() - t0 < 45000 && S.aku === a) { const v = await olc(); if (v) { if (v < a.min) a.min = v; if (v < a.bas - 0.7 && !dus) dus = Date.now(); if (v > a.bas + 0.5 && v > 12.9) { a.oldu = true; break; } if (dus && Date.now() - dus > 15000) break; } await bekle(20); }
+    if (S.aku !== a) return; if (!a.oldu && !dus) { a.asama = 'yok'; return; }
+    a.asama = 'sarj'; ciz(); const s = []; for (let k = 0; k < 15 && S.aku === a; k++) { const v = await olc(); if (v) s.push(v); await bekle(300); }
+    if (S.aku !== a || !s.length) return; a.son = s.sort((x, y) => x - y)[s.length >> 1]; a.dus = !!dus; a.asama = 'bitti';
+  } catch (e) { if (S.elm === elm) { S.aku = null; mesaj('Olmadı', hataMetni(e)); } }
+  finally { if (S.demo && S.sim) { S.sim.o.calisiyor = true; S.sim.o.mars = 0; } if (S.elm === elm) { S.is = null; ciz(); } }
+}
+function akuYaz(v) { const e = $('#akuV'); if (e) e.textContent = V(v); const c = $('#akuG'); if (c && S.aku) grafik(c, S.aku.iz, 7, 16); }
+function akuYorum(a) {
+  const r = [];
+  r.push(a.bas < 11.8 ? [3, 'Beklerken ' + V(a.bas), 'Akü boşalmış. Şarj edip testi yeniden yap.'] : a.bas < 12.3 ? [2, 'Beklerken ' + V(a.bas), 'Akü tam dolu değil.'] : [0, 'Beklerken ' + V(a.bas), 'Akü dolu sayılır.']);
+  if (!a.dus) r.push([1, 'Marş düşüşü yakalanamadı', 'Adaptör saniyede birkaç ölçüm alabiliyor, kısa marş arada kaçmış olabilir.']);
+  else r.push(a.min < 8.5 ? [3, 'Marşta en az ' + V(a.min), 'Çok düşüyor. Akü zayıf ya da kutup başı/şase teması kötü.'] : a.min < 9.6 ? [2, 'Marşta en az ' + V(a.min), 'Sınırda. Soğuk havada zorlanabilir.'] : [0, 'Marşta en az ' + V(a.min), 'Akü marşı rahat döndürüyor. Gerçek dip biraz daha aşağıda olabilir.']);
+  r.push(a.son < 13 ? [3, 'Çalışırken ' + V(a.son), a.oldu ? 'Şarj zayıf. Kayış ve dinamoya bak.' : 'Motor çalışmadı ya da dinamo şarj etmiyor.'] : a.son > 15.2 ? [3, 'Çalışırken ' + V(a.son), 'Fazla şarj. Dinamo regülatörüne baktır.'] : [0, 'Çalışırken ' + V(a.son), 'Dinamo şarj ediyor.']);
+  return r.map(x => ({ sev: x[0], bas: x[1], acik: x[2] }));
+}
+
+function kaydiBitir() {
+  const k = S.kay; S.kay = null; if (!k || k.satir.length < 5) return; const pid = [...new Set(k.satir.map(x => x[1]))], son = {}, sat = [];
+  let sn = -1; for (const [t, p, v] of k.satir) { const s = Math.floor((t - k.t) / 500); if (s !== sn && sn >= 0) sat.push([(sn / 2).toFixed(1).replace('.', ','), ...pid.map(q => son[q] === undefined ? '' : fmt(q, son[q]))].join(';')); sn = s; son[p] = v; }
+  const oz = pid.map(p => { const d = k.satir.filter(x => x[1] === p).map(x => x[2]); return [p, d.reduce((a, b) => Math.min(a, b)), d.reduce((a, b) => Math.max(a, b))]; });
+  kaydet({ t: k.t, demo: S.demo, yol: { sure: Math.round((Date.now() - k.t) / 1000), oz, csv: 'Süre (sn);' + pid.map(p => PID[p][0] + ' (' + PID[p][1] + ')').join(';') + '\n' + sat.slice(0, 3600).join('\n') } }, 'Yol kaydı');
+}
+function raporMetni(r) {
+  const s = ['206 TEŞHİS RAPORU', tarih(r.t) + (r.demo ? '  (DEMO, gerçek araç değil)' : ''), 'Peugeot 206+ 1.4 HDi' + (r.sasi ? '  Şasi: ' + r.sasi : ''), ''];
+  if (r.yol) { s.push('Yol kaydı, ' + r.yol.sure + ' sn (en az / en çok)'); r.yol.oz.forEach(([p, a, b]) => s.push('- ' + PID[p][0] + ': ' + fmt(p, a) + ' / ' + fmt(p, b) + ' ' + PID[p][1])); return s.join('\n'); }
+  const kk = (b, l) => { s.push(b + ': ' + (l === null ? 'beyin desteklemiyor' : l.length ? '' : 'yok')); (l || []).forEach(k => { const d = DTC.bul(k); s.push('- ' + k + ' ' + d.ad); if (d.bilinen) s.push('  Bakılacak: ' + d.kontrol.join('; ')); }); };
+  kk('Kayıtlı arızalar', r.kod); kk('Bekleyen arızalar', r.bek); s.push('', 'Değerlendirme'); r.bul.forEach(b => s.push('- ' + b.bas + '. ' + b.acik));
+  s.push('', 'Ölçümler', '- Akü/şarj: ' + V(r.volt)); Object.keys(r.v).forEach(p => PID[p] && s.push('- ' + PID[p][0] + ': ' + fmt(p, r.v[p]) + ' ' + PID[p][1])); return s.join('\n');
+}
+async function paylas(ad, metin) {
+  if (native) return yolla({ op: 'paylas', ad, metin });
+  try { const f = new File([metin], ad, { type: 'text/plain' }); if (navigator.canShare && navigator.canShare({ files: [f] })) return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([metin], { type: 'text/plain' })); a.download = ad; a.click();
+}
+
+/* ---- Ekranlar ---- */
+const IK = { durum: ['Durum', '<path d="M4 17a8.5 8.5 0 1 1 16 0M12 14l4-5"/><circle cx="12" cy="14" r="1.4"/>'], ariza: ['Arızalar', '<path d="M5 10h2l2-3h6v3h3v2h2v5h-2l-2 2H9l-2-3H5zM3 10v6M11 4h4"/>'], canli: ['Canlı', '<path d="M3 13h4l3-8 4 14 3-6h4"/>'], aku: ['Akü', '<path d="M3 8h18v11H3zM6 8V5h3v3M15 8V5h3v3M6.5 13h4M8.5 11v4M14 13h4"/>'], kayit: ['Kayıtlar', '<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/>'] };
+const isaret = ['✓', 'i', '!', '!'], bulHtml = l => l.map(b => `<div class="bul"><span class="im s${b.sev}" aria-hidden="true">${isaret[b.sev]}</span><div><h3>${esc(b.bas)}</h3><p class="soluk">${esc(b.acik)}</p></div></div>`).join('');
+const ACL = { 1: 'Acil değil', 2: 'Yakında bak', 3: 'Bekletme' }, donuyor = () => `<div class="kutu" role="status"><span class="don"></span><span id="adim">${esc(S.adim)}</span></div>`;
+const sir = l => [...l].sort((a, b) => DTC.bul(b).sev - DTC.bul(a).sev);
+function kodHtml(k) { const d = DTC.bul(k); return `<details><summary><span class="kod">${k}</span><span class="acl a${d.sev}">${d.bilinen ? ACL[d.sev] : 'Bilinmiyor'}</span><span class="t">${esc(d.ad)}</span></summary><div class="ic"><p>${esc(d.ne)}</p>${d.bilinen && d.ozel ? '<p class="soluk kck">Üreticiye özel kod. Anlam, aynı motorun kod listesinden alındı; beyin markasına göre değişebilir.</p>' : ''}${d.sebep.length ? `<div><h3>Olası sebepler</h3><ul>${d.sebep.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}<div><h3>Sırayla bak</h3><ol>${d.kontrol.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div></div></details>`; }
+function kadran() {
+  const n = (v, r) => { const a = (150 + v / 6000 * 240) * Math.PI / 180; return [150 + r * Math.cos(a), 150 + r * Math.sin(a)]; }; let c = '';
+  for (let i = 0; i <= 60; i += 2) { const b = i % 10 === 0, [x, y] = n(i * 100, 128), [q, w] = n(i * 100, b ? 111 : 119); c += `<line x1="${x}" y1="${y}" x2="${q}" y2="${w}" stroke="${i >= 48 ? '#e2372b' : '#1b2022'}" stroke-width="${b ? 4 : 2}"/>`; if (b) { const [e, f] = n(i * 100, 94); c += `<text x="${e}" y="${f + 8}" text-anchor="middle" font-size="23" font-weight="600">${i / 10}</text>`; } }
+  return `<svg class="kad" viewBox="0 0 300 268" role="img" aria-label="Motor devri göstergesi"><clipPath id="kc"><rect width="300" height="262"/></clipPath><g clip-path="url(#kc)"><circle cx="150" cy="150" r="143" fill="#33424a"/><circle cx="150" cy="150" r="138" fill="#f1eee3"/></g>${c}<g id="ibre" style="transform-origin:150px 150px;transition:transform .25s ease-out"><path d="M144 150 148 44h4l4 106z" fill="#e2372b"/></g><circle cx="150" cy="150" r="17" fill="#1b2022"/><text id="dvr" x="150" y="219" text-anchor="middle" font-size="34" font-weight="700">–</text><text x="150" y="241" text-anchor="middle" font-size="14">devir/dakika</text></svg>`;
+}
+const olcHtml = p => `<div class="ol"><span class="ad">${PID[p][0]}</span><span class="dg" data-p="${p}">–</span> <span class="br">${PID[p][1]}</span></div>`;
+const baglanHtml = () => `<div class="yigin">${S.hata ? `<div class="uy k" role="alert">${esc(S.hata)}</div>` : ''}<div class="kutu yigin"><h2>Arabaya bağlan</h2><ol style="margin:0;padding-left:22px" class="dizi"><li>Adaptör OBD soketinde takılı olsun, kontağı aç.</li><li>iPhone Ayarlar > Wi-Fi’dan adaptörün ağına gir. Adı genelde WiFi_OBDII gibidir.</li><li>Buraya dön ve Bağlan’a bas.</li></ol>${native ? '<button class="ana" data-a="baglan">Bağlan</button>' : '<div class="uy">Bu sayfa önizleme. Gerçek arabaya bağlanmak iPhone uygulamasında çalışır; burada demo arabayı deneyebilirsin.</div>'}<button class="${native ? 'yan' : 'ana'}" data-a="demo">Demo arabayla dene</button></div></div>`;
+const EKR = {
+  durum() {
+    const o = S.elm.olcumler(), g = ['05', '23', '0B', '0D'].filter(p => o.includes(p)).slice(0, 3); let h = '<div class="yigin">' + (o.includes('0C') ? kadran() : '') + `<div class="olc">${g.map(olcHtml).join('')}<div class="ol"><span class="ad">Akü / şarj</span><span class="dg" id="vlt">–</span></div></div>`;
+    h += S.is === 'muayene' ? donuyor() : `<button class="ana" data-a="muayene">Tam kontrol yap</button>`;
+    if (S.rap && S.is !== 'muayene') { const n = S.rap.kod.length + (S.rap.bek || []).filter(k => !S.rap.kod.includes(k)).length; h += `<div class="kutu"><h2 style="margin-bottom:14px">${n ? n + ' arıza kodu var' : 'Kayıtlı arıza yok'}</h2>${bulHtml(S.rap.bul)}</div><div class="iki">${n ? '<button class="yan" data-s="ariza">Arızaları gör</button>' : ''}<button class="yan" data-a="paylasSon">Raporu gönder</button></div>`; }
+    return h + `<button class="yan" data-a="kes">Bağlantıyı kes</button></div>`;
+  },
+  ariza() {
+    let h = '<div class="yigin">'; if (S.is === 'oku' || S.is === 'sil' || S.is === 'muayene') return h + donuyor() + '</div>';
+    if (!S.kod) return h + `<div class="kutu yigin"><h2>Arıza kodlarını oku</h2><p class="soluk">Motor beynindeki kayıtlı ve bekleyen kodlar okunur. Okumak hiçbir şeyi değiştirmez.</p><button class="ana" data-a="oku">Kodları oku</button></div></div>`;
+    if (S.haz && S.haz.lamba) h += '<div class="uy">Motor arıza lambası şu an yanıyor.</div>';
+    h += `<h2>${S.kod.length ? 'Kayıtlı arızalar' : 'Kayıtlı arıza yok'}</h2><div class="dizi">${sir(S.kod).map(kodHtml).join('')}</div>`;
+    const y = (S.bek || []).filter(k => !S.kod.includes(k)); if (y.length) h += `<div><h2>Bekleyen arızalar</h2><p class="soluk">Bir kez görülmüş, henüz kesinleşmemiş.</p></div><div class="dizi">${sir(y).map(kodHtml).join('')}</div>`;
+    if (S.don) h += `<div class="kutu"><h2>${S.don.kod} oluştuğu anda</h2><table style="margin-top:8px">${Object.keys(S.don.deger).map(p => `<tr><td class="soluk">${PID[p][0]}</td><td>${fmt(p, S.don.deger[p])} ${PID[p][1]}</td></tr>`).join('')}</table></div>`;
+    if (S.haz && S.haz.testler.length) h += `<div class="kutu"><h2>Beynin kendi testleri</h2><table style="margin-top:8px">${S.haz.testler.map(t => `<tr><td class="soluk">${t.ad}</td><td>${t.tamam ? 'Tamam' : 'Henüz bitmedi'}</td></tr>`).join('')}</table></div>`;
+    return h + `<div class="${S.kod.length || y.length ? 'iki' : ''}"><button class="yan" data-a="oku">Yeniden oku</button>${S.kod.length || y.length ? '<button class="yan teh" data-a="silSor">Kodları sil</button>' : ''}</div></div>`;
+  },
+  canli() {
+    const o = S.elm.olcumler(); if (S.is) return '<div class="yigin">' + donuyor() + '</div>';
+    return `<div class="yigin"><div><h2 id="gAd">${PID[S.sec][0]}</h2><p class="soluk kck">Grafiği değiştirmek için bir değere dokun.</p></div><canvas id="grf" role="img" aria-label="Seçili değerin grafiği"></canvas><button class="${S.kay ? 'ana' : 'yan'}" data-a="kayitAc">${S.kay ? 'Kaydı bitir' : 'Yol kaydı başlat'}</button>${S.kay ? '<p class="soluk kck">Kayıt sürüyor. Sürerken telefona bakma; durunca bitir.</p>' : ''}<div class="olc">${o.map(p => `<button class="ol" data-g="${p}" aria-pressed="${p === S.sec}"${p === S.sec ? ' style="box-shadow:inset 0 0 0 2px var(--amber)"' : ''}><span class="ad">${PID[p][0]}</span><span class="dg" data-p="${p}">–</span> <span class="br">${PID[p][1]}</span><span class="cb" style="display:block"><i data-c="${p}"></i></span></button>`).join('')}</div></div>`;
+  },
+  aku() {
+    const a = S.aku; if (!a) return `<div class="yigin"><div class="kutu yigin"><h2>Akü, marş ve şarj testi</h2><p class="soluk">Akü beklerken, marşta ve motor çalışırken ölçülür.</p><ol style="margin:0;padding-left:22px"><li>Araç boşta, el freni çekili olsun.</li><li>Motor kapalı, kontak açık olsun.</li><li>Uygulama “Marşa bas” deyince çalıştır.</li></ol><button class="ana" data-a="aku" ${S.is ? 'disabled' : ''}>Testi başlat</button></div><p class="soluk kck">Voltajı adaptör ölçer, 0,2–0,3 V yanılabilir. Şüphede multimetreyle doğrula.</p></div>`;
+    if (a.asama === 'bitti') return `<div class="yigin"><div class="kutu">${bulHtml(akuYorum(a))}</div><canvas id="akuG" role="img" aria-label="Voltaj grafiği"></canvas><button class="ana" data-a="aku">Tekrar yap</button></div>`;
+    if (a.asama === 'yok') return `<div class="yigin"><div class="uy">Marş algılanmadı. Kontağı açık bırakıp testi yeniden başlat.</div><button class="ana" data-a="aku">Tekrar yap</button></div>`;
+    return `<div class="yigin"><div class="kutu yigin" style="text-align:center"><h2 role="status">${{ dinlen: 'Bekle, akü ölçülüyor', mars: 'Şimdi marşa bas', sarj: 'Motor çalışsın, şarj ölçülüyor' }[a.asama]}</h2><p id="akuV" style="font-size:46px;font-weight:700;font-variant-numeric:tabular-nums">–</p></div><canvas id="akuG"></canvas><button class="yan" data-a="akuDur">Testi durdur</button></div>`;
+  },
+  kayit() {
+    if (!kayitlar.length) return '<div class="kutu yigin"><h2>Henüz kayıt yok</h2><p class="soluk">Tam kontrol, silme öncesi kodlar ve yol kayıtları burada birikir. İnternet gerekmez, telefonunda kalır.</p></div>';
+    return `<div class="dizi">${kayitlar.map((r, i) => `<button class="kutu" data-k="${i}"><h3>${esc(r.ad)}${r.demo ? ' (demo)' : ''}</h3><p class="soluk">${tarih(r.t)}, ${r.yol ? r.yol.sure + ' sn' : r.kod.length ? esc(r.kod.join(', ')) : 'kayıtlı arıza yok'}</p></button>`).join('')}</div>`;
+  }
+};
+function ciz() {
+  const m = $('#m'), y = m.scrollTop, ayni = m.dataset.s === S.sek; m.dataset.s = S.sek;
+  m.innerHTML = S.sek === 'kayit' ? EKR.kayit() : S.hal === 'baglaniyor' ? `<div class="yigin">${donuyor()}<button class="yan" data-a="kes">Vazgeç</button></div>` : S.hal === 'bagli' ? EKR[S.sek]() : baglanHtml();
+  m.scrollTop = ayni ? y : 0; const n = S.kod ? new Set([...S.kod, ...S.bek || []]).size : 0;
+  $('#n').innerHTML = Object.keys(IK).map(k => `<button data-s="${k}"${k === S.sek ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${IK[k][1]}</svg>${IK[k][0]}${k === 'ariza' && n ? `<span class="say" aria-label="${n} kod">${n}</span>` : ''}</button>`).join('');
+  ustYaz(); guncelle(); if (S.aku && $('#akuG')) grafik($('#akuG'), S.aku.iz, 7, 16);
+}
+function guncelle() {
+  document.querySelectorAll('[data-p]').forEach(e => { e.textContent = fmt(e.dataset.p, S.v[e.dataset.p]); });
+  document.querySelectorAll('[data-c]').forEach(e => { const p = PID[e.dataset.c], v = S.v[e.dataset.c]; e.style.transform = `scaleX(${v === undefined ? 0 : Math.max(0, Math.min(1, (v - p[4]) / (p[5] - p[4])))})`; });
+  const i = $('#ibre'); if (i) { const d = S.v['0C'] || 0; i.style.transform = `rotate(${-120 + Math.min(6000, d) / 6000 * 240}deg)`; $('#dvr').textContent = fmt('0C', S.v['0C']); }
+  if ($('#vlt')) $('#vlt').textContent = V(S.volt); const c = $('#grf'); if (c) grafik(c, S.gec[S.sec] || []);
+}
+function grafik(c, iz, alt, ust) {
+  const k = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight; if (!W) return; if (c.width !== W * k) { c.width = W * k; c.height = H * k; } const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H); x.font = '12px -apple-system,system-ui,sans-serif';
+  if (iz.length < 2) { x.fillStyle = '#a3b2b5'; x.fillText('Veri bekleniyor', 14, 24); return; }
+  if (alt === undefined) { const son = iz[iz.length - 1][0]; iz = iz.filter(p => p[0] > son - 60000); const d = iz.map(p => p[1]); alt = Math.min(...d); ust = Math.max(...d); const b = Math.max((ust - alt) * .12, Math.abs(ust) * .02, .5); alt -= b; ust += b; }
+  const t0 = iz[0][0], t1 = iz[iz.length - 1][0], X = t => 50 + (t - t0) / Math.max(1, t1 - t0) * (W - 62), Y = v => 12 + (1 - (v - alt) / (ust - alt)) * (H - 36);
+  x.strokeStyle = '#33424a'; x.fillStyle = '#a3b2b5'; x.lineWidth = 1; for (let i = 0; i < 4; i++) { const v = alt + (ust - alt) * i / 3, y = Y(v); x.beginPath(); x.moveTo(50, y); x.lineTo(W - 12, y); x.stroke(); x.fillText(Math.abs(ust - alt) < 12 ? v.toFixed(1).replace('.', ',') : Math.round(v), 8, y + 4); }
+  x.textAlign = 'right'; x.fillText('son ' + Math.round((t1 - t0) / 1000) + ' sn', W - 12, H - 7); x.textAlign = 'left'; x.strokeStyle = '#ffb43a'; x.lineWidth = 2.2; x.lineJoin = 'round'; x.beginPath(); iz.forEach((p, i) => i ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1]))); x.stroke();
+}
+function pencere(h) { $('#di').innerHTML = h; if (!$('#d').open) $('#d').showModal(); $('#d').scrollTop = 0; }
+const mesaj = (b, t) => pencere(`<h2>${esc(b)}</h2><p>${esc(t)}</p><button class="ana" data-a="kapat">Tamam</button>`);
+function ayarAc() {
+  const kilit = S.hal !== 'yok' ? 'disabled' : '';
+  pencere(`<h2>Ayarlar</h2>${kilit ? '<p class="soluk">Değiştirmek için önce bağlantıyı kes.</p>' : ''}<div class="iki"><label>Adaptör adresi<input id="aH" value="${esc(ayar.host)}" inputmode="decimal" ${kilit}></label><label>Port<input id="aP" value="${esc(ayar.port)}" inputmode="numeric" ${kilit}></label></div><label>Protokol<select id="aR" ${kilit}>${[['oto', 'Otomatik (önce 206+)'], ['5', 'KWP hızlı başlatma'], ['4', 'KWP yavaş başlatma'], ['3', 'ISO 9141'], ['6', 'CAN 500k']].map(x => `<option value="${x[0]}"${ayar.protokol === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></label>${kilit ? '' : '<button class="ana" data-a="ayarKaydet">Kaydet</button>'}${S.hal === 'bagli' ? '<button class="yan" data-a="uzman">Uzman ekranı</button>' : ''}<button class="yan" data-a="logGonder" ${gunluk.length ? '' : 'disabled'}>Haberleşme kaydını gönder</button><button class="yan" data-a="kapat">Kapat</button>`);
+}
+const E = {
+  baglan: () => baglan(false), demo: () => baglan(true), kes: () => kopar(), muayene, oku, silSor, sil() { $('#d').close(); sil(); }, kapat: () => $('#d').close(), aku: () => { S.aku = null; akuTest(); }, akuDur() { S.aku = null; },
+  paylasSon: () => paylas('206_rapor.txt', raporMetni(S.rap)), logGonder: () => paylas('206_haberlesme.txt', gunluk.join('\n')),
+  kayitAc() { if (S.kay) { kaydiBitir(); ciz(); mesaj('Kayıt bitti', 'Kayıtlar bölümünde bulabilirsin.'); } else { S.kay = { t: Date.now(), satir: [] }; ciz(); } },
+  ayarKaydet() { const h = $('#aH').value.trim().replace(/,/g, '.'), p = +$('#aP').value; if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || !(p > 0 && p < 65536)) return mesaj('Adres hatalı', 'Örnek: 192.168.0.10 ve port 35000'); Object.assign(ayar, { host: h, port: p, protokol: $('#aR').value }); depo.koy('ayar', ayar); $('#d').close(); },
+  uzman() { pencere(`<h2>Uzman ekranı</h2><p class="soluk">Ham komut gönderir. Yalnız okuma komutları açıktır.</p><label>Komut<input id="uK" autocapitalize="characters" autocomplete="off" autocorrect="off" placeholder="0100 veya ATRV"></label><button class="ana" data-a="uzGonder">Gönder</button><pre id="uC">Cevap burada görünür</pre><button class="yan" data-a="kapat">Kapat</button>`); },
+  async uzGonder() { const c = $('#uK').value.trim().toUpperCase(), y = t => { const e = $('#uC'); if (e) e.textContent = t; }; if (!c || !S.elm) return; if (!guvenliMi(c)) return y(c.startsWith('04') || c.startsWith('14') ? 'Silme buradan yapılmaz. Arızalar bölümünü kullan.' : 'Bu komut kapalı; beyne yazabilir veya ayar bozabilir.'); y('Bekleniyor'); try { y('> ' + c + '\n' + (await S.elm.komut(c, 8000)).replace(/[\r\n]+/g, '\n').trim()); } catch (e) { y(hataMetni(e)); } },
+  kSil(b) { kayitlar.splice(+b.dataset.i, 1); depo.koy('kayit', kayitlar); $('#d').close(); ciz(); }, kGonder(b) { const r = kayitlar[+b.dataset.i]; paylas('206_' + new Date(r.t).toISOString().slice(0, 10) + (r.yol ? '_yol.csv' : '_rapor.txt'), r.yol ? '\ufeff' + r.yol.csv : raporMetni(r)); }
+};
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+  if (b.id === 'ayarBtn') ayarAc(); else if (d.s) { S.sek = d.s; ciz(); } else if (d.g) { S.sec = d.g; ciz(); } else if (d.k) pencere(`<h2>${esc(kayitlar[d.k].ad)}</h2><pre style="max-height:50dvh">${esc(raporMetni(kayitlar[d.k]))}</pre><button class="ana" data-a="kGonder" data-i="${d.k}">Gönder</button><button class="yan" data-a="kSil" data-i="${d.k}">Kaydı sil</button><button class="yan" data-a="kapat">Kapat</button>`); else if (d.a) E[d.a](b);
+});
+window.__test = S; ciz();
+})();

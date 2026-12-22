@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>206 Teşhis</title>
+<style>
+:root{--zemin:#101619;--yuz:#1a2327;--yuz2:#243036;--cizgi:#33424a;--yazi:#eef2ef;--soluk:#a3b2b5;--kadran:#f1eee3;--murekkep:#1b2022;--ibre:#e2372b;--amber:#ffb43a;--iyi:#67d397;--kotu:#ff7568;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--zemin);color:var(--yazi);font:16px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+h1,h2,h3,p{margin:0}h2{font-size:21px;line-height:1.25;letter-spacing:-.01em}h3{font-size:17px;line-height:1.3}
+header{padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--cizgi)}
+header h1{font-size:18px;font-weight:700}header p{font-size:14px;color:var(--soluk)}header div{flex:1;min-width:0}
+.dis{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:var(--yuz)}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 16px 28px}main>*{max-width:640px;margin-inline:auto}
+nav{display:flex;border-top:1px solid var(--cizgi);background:var(--zemin);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;font-size:12px;color:var(--soluk);position:relative}
+nav button[aria-current=page]{color:var(--amber)}nav svg,.dis svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.say{position:absolute;top:4px;left:calc(50% + 7px);background:var(--ibre);color:#fff;border-radius:9px;min-width:18px;font-size:12px;line-height:18px;text-align:center;font-weight:700}
+.yigin{display:grid;gap:14px}.dizi{display:grid;gap:10px}
+.kutu{background:var(--yuz);border-radius:16px;padding:16px}
+.soluk{color:var(--soluk)}.kck{font-size:14px}
+.ana,.yan{display:block;width:100%;min-height:52px;border-radius:14px;padding:12px 16px;text-align:center;font-weight:650}
+.ana{background:var(--amber);color:#231700}.yan{background:var(--yuz2)}.teh{background:#b3261e;color:#fff}
+.ana:disabled,.yan:disabled{opacity:.45}.ana:active,.yan:active{transform:scale(.985)}
+.iki{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kad{display:block;width:100%;max-width:330px;margin:0 auto}
+.kad text{font-family:inherit;fill:var(--murekkep);font-variant-numeric:tabular-nums}
+.olc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ol{background:var(--yuz);border-radius:14px;padding:12px 14px;min-width:0}
+.ol .ad{font-size:14px;color:var(--soluk);line-height:1.25;min-height:2.5em;display:block}
+.ol .dg{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.15}.ol .br{font-size:14px;color:var(--soluk);font-weight:400;letter-spacing:0}
+.ol .cb{height:4px;background:var(--yuz2);border-radius:2px;margin-top:8px;overflow:hidden}.ol .cb i{display:block;height:100%;background:var(--amber);width:100%;transform-origin:left;transform:scaleX(0)}
+.bul{display:grid;grid-template-columns:26px 1fr;gap:10px;padding:13px 0;border-top:1px solid var(--cizgi)}.bul:first-child{border-top:0;padding-top:0}.bul:last-child{padding-bottom:0}
+.im{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;color:#10181a}.s0{background:var(--iyi)}.s1{background:var(--soluk)}.s2{background:var(--amber)}.s3{background:var(--kotu)}
+details{background:var(--yuz);border-radius:16px;overflow:hidden}summary{list-style:none;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;cursor:pointer}summary::-webkit-details-marker{display:none}
+.kod{font:700 22px/1.2 ui-monospace,"SF Mono",Menlo,monospace}.acl{font-size:14px;font-weight:650;align-self:center}.a1{color:var(--soluk)}.a2{color:var(--amber)}.a3{color:var(--kotu)}summary .t{grid-column:1/-1}
+.ic{padding:0 16px 16px;display:grid;gap:12px}.ic ul,.ic ol{margin:4px 0 0;padding-left:22px}.ic li{margin:4px 0}.ic h3{font-size:15px;color:var(--soluk);font-weight:600}
+.uy{border-radius:14px;padding:13px 15px;background:#3a2b10;color:#ffdfa6}.uy.k{background:#43201d;color:#ffd0ca}
+label{display:grid;gap:6px;font-size:14px;color:var(--soluk)}input,select{font:inherit;font-size:16px;color:var(--yazi);background:var(--yuz2);border:1px solid var(--cizgi);border-radius:12px;min-height:48px;padding:8px 12px;width:100%}
+dialog{border:0;padding:0;background:var(--yuz);color:inherit;border-radius:20px;width:min(440px,calc(100vw - 28px));max-height:86dvh;overflow:auto}dialog::backdrop{background:rgba(5,9,10,.72)}dialog>div{padding:20px;display:grid;gap:14px}
+pre{margin:0;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;background:#0a0f11;border-radius:12px;padding:12px;max-height:38dvh;overflow:auto}
+canvas{width:100%;height:190px;display:block;background:var(--yuz);border-radius:14px}
+table{width:100%;border-collapse:collapse}td{padding:8px 0;border-top:1px solid var(--cizgi);vertical-align:top}tr:first-child td{border-top:0}td:last-child{text-align:right;font-variant-numeric:tabular-nums;padding-left:12px}
+.don{display:inline-block;width:18px;height:18px;border-radius:50%;border:3px solid var(--cizgi);border-top-color:var(--amber);animation:d .9s linear infinite;vertical-align:-3px;margin-right:9px}@keyframes d{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.don{animation-duration:3s}}
+</style></head><body>
+<header><div><h1>206 Teşhis</h1><p id="ust" role="status">Bağlı değil</p></div><button class="dis" id="ayarBtn" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></header>
+<main id="m"></main>
+<nav id="n" aria-label="Bölümler"></nav>
+<dialog id="d"><div id="di"></div></dialog>
+<script>/* 206 Teshis - ELM327 ve OBD cekirdegi. Arayuzden bagimsizdir, Node'da test edilir. */
+(function (g) {
+'use strict';
+const hex2 = n => n.toString(16).toUpperCase().padStart(2, '0');
+class ObdError extends Error { constructor(kod, msg) { super(msg || kod); this.kod = kod; } }
+
+const HATA = [
+  [/UNABLE TO CONNECT/, 'ECU_YOK'], [/BUS INIT.*ERROR|BUSINIT.*ERROR/, 'ECU_YOK'], [/NO ?DATA/, 'VERI_YOK'],
+  [/STOPPED/, 'KESILDI'], [/CAN ?ERROR|BUS ?ERROR|FB ?ERROR|BUS ?BUSY/, 'HAT'], [/DATA ?ERROR|<RX/, 'BOZUK'],
+  [/BUFFER ?FULL/, 'BOZUK'], [/LV ?RESET|LP ?ALERT/, 'VOLTAJ'], [/ACT ?ALERT/, 'KESILDI'], [/^\?$/, 'BILINMEYEN'], [/^ERR/, 'HAT']
+];
+const ACIKLA = {
+  ECU_YOK: 'Motor beyni cevap vermiyor. Kontağı aç (2. konum, gösterge ışıkları yansın) ve tekrar dene.',
+  VERI_YOK: 'Beyin bu soruya cevap vermedi.', KESILDI: 'Sorgu yarıda kesildi.',
+  HAT: 'Araç hattında hata var. Adaptörü çıkarıp sıkıca yeniden tak.', BOZUK: 'Gelen veri bozuk, tekrar dene.',
+  VOLTAJ: 'Adaptöre gelen voltaj düştü. Aküyü kontrol et.', BILINMEYEN: 'Adaptör bu komutu tanımıyor.',
+  ZAMAN: 'Adaptör zamanında cevap vermedi.', KOPTU: 'Adaptörle bağlantı koptu.',
+  AG: 'Adaptöre ulaşılamadı. iPhone’un Wi-Fi ayarından OBD ağına bağlı olduğunu kontrol et.',
+  ADAPTOR: 'Bağlanıldı ama karşıdaki cihaz ELM327 gibi cevap vermiyor. Adres ve portu kontrol et.',
+  RED: 'Beyin bu isteği reddetti.', MOTOR_ACIK: 'Motor çalışıyor. Silmek için motoru durdur, kontağı açık bırak.',
+  YASAK: 'Bu komut kapalı.'
+};
+
+function ayikla(ham, cmd) {
+  return ham.replace(/\0/g, '').toUpperCase().split(/[\r\n]+/).map(s => s.trim())
+    .filter(s => s && s.replace(/ /g, '') !== cmd.replace(/ /g, ''));
+}
+/* Ham metni mesaj listesine cevirir. KWP/ISO: her satir bir mesaj. CAN: "0:" "1:" satirlari birlestirilir. */
+function mesajlar(ham, cmd) {
+  const out = []; let cok = null, uz = 0, hata = null;
+  const bitir = () => { if (cok) { out.push(uz ? cok.slice(0, uz) : cok); cok = null; uz = 0; } };
+  for (let s of ayikla(ham, cmd)) {
+    s = s.replace(/^SEARCHING\.*/, '').replace(/^BUS ?INIT: ?\.*(OK)?(?!.*ERROR)/, '').trim();
+    if (!s) continue;
+    const h = HATA.find(x => x[0].test(s)); if (h) { hata = hata || h[1]; continue; }
+    const t = s.replace(/ /g, ''); let m;
+    if (/^[0-9A-F]{3}$/.test(t)) { bitir(); uz = parseInt(t, 16); cok = []; continue; }
+    if ((m = t.match(/^([0-9A-F]):([0-9A-F]*)$/))) { if (!cok) cok = []; cok.push(...bayt(m[2])); continue; }
+    if (/^([0-9A-F]{2})+$/.test(t)) { bitir(); out.push(bayt(t)); }
+  }
+  bitir();
+  return { list: out, hata };
+}
+const bayt = t => (t.match(/../g) || []).map(x => parseInt(x, 16));
+
+function dtcCoz(a, b) { return 'PCBU'[a >> 6] + ((a >> 4) & 3) + (a & 15).toString(16).toUpperCase() + hex2(b); }
+function dtcListe(list, servis, can) {
+  const r = [];
+  for (const m of list) {
+    if (m[0] !== servis + 0x40) continue;
+    let d = m.slice(1); if (can) d = d.slice(1, 1 + d[0] * 2);
+    for (let i = 0; i + 1 < d.length; i += 2) if (d[i] || d[i + 1]) { const k = dtcCoz(d[i], d[i + 1]); if (!r.includes(k)) r.push(k); }
+  }
+  return r;
+}
+
+/* pid: [ad, birim, bayt sayisi, formul, alt, ust, ondalik] */
+const s16 = (a, b) => { const v = a * 256 + b; return v > 32767 ? v - 65536 : v; };
+const PID = {
+  '04': ['Motor yükü', '%', 1, a => a * 100 / 255, 0, 100, 0],
+  '05': ['Motor suyu sıcaklığı', '°C', 1, a => a - 40, -40, 130, 0],
+  '0A': ['Yakıt basıncı (alçak)', 'kPa', 1, a => a * 3, 0, 765, 0],
+  '0B': ['Emme manifold basıncı', 'kPa', 1, a => a, 0, 255, 0],
+  '0C': ['Motor devri', 'd/dk', 2, (a, b) => (a * 256 + b) / 4, 0, 6000, 0],
+  '0D': ['Hız', 'km/s', 1, a => a, 0, 200, 0],
+  '0F': ['Emme havası sıcaklığı', '°C', 1, a => a - 40, -40, 120, 0],
+  '10': ['Hava kütlesi (MAF)', 'g/sn', 2, (a, b) => (a * 256 + b) / 100, 0, 150, 1],
+  '11': ['Kelebek konumu', '%', 1, a => a * 100 / 255, 0, 100, 0],
+  '1F': ['Çalışma süresi', 'sn', 2, (a, b) => a * 256 + b, 0, 65535, 0],
+  '21': ['Arıza lambasıyla gidilen', 'km', 2, (a, b) => a * 256 + b, 0, 65535, 0],
+  '23': ['Rail (mazot) basıncı', 'bar', 2, (a, b) => (a * 256 + b) / 10, 0, 1800, 0],
+  '2C': ['EGR komutu', '%', 1, a => a * 100 / 255, 0, 100, 0],
+  '2D': ['EGR sapması', '%', 1, a => a * 100 / 128 - 100, -100, 100, 0],
+  '2F': ['Yakıt seviyesi', '%', 1, a => a * 100 / 255, 0, 100, 0],
+  '30': ['Silmeden beri ısınma sayısı', 'kez', 1, a => a, 0, 255, 0],
+  '31': ['Silmeden beri yol', 'km', 2, (a, b) => a * 256 + b, 0, 65535, 0],
+  '33': ['Hava basıncı', 'kPa', 1, a => a, 50, 110, 0],
+  '42': ['Beyin besleme voltajı', 'V', 2, (a, b) => (a * 256 + b) / 1000, 8, 16, 1],
+  '46': ['Dış hava sıcaklığı', '°C', 1, a => a - 40, -40, 60, 0],
+  '49': ['Gaz pedalı D', '%', 1, a => a * 100 / 255, 0, 100, 0],
+  '4A': ['Gaz pedalı E', '%', 1, a => a * 100 / 255, 0, 100, 0],
+  '4D': ['Arıza lambasıyla süre', 'dk', 2, (a, b) => a * 256 + b, 0, 65535, 0],
+  '4E': ['Silmeden beri süre', 'dk', 2, (a, b) => a * 256 + b, 0, 65535, 0],
+  '59': ['Rail basıncı (mutlak)', 'bar', 2, (a, b) => (a * 256 + b) / 10, 0, 1800, 0],
+  '5C': ['Motor yağı sıcaklığı', '°C', 1, a => a - 40, -40, 160, 0],
+  '5E': ['Yakıt tüketimi', 'L/sa', 2, (a, b) => (a * 256 + b) / 20, 0, 60, 1]
+};
+function pidCoz(pid, d) { const p = PID[pid]; if (!p || d.length < p[2]) return null; return p[3](...d); }
+
+function hazirlik(d) { // 0101
+  const [A, B, C, D] = d, t = [];
+  const ekle = (ad, var_, eksik) => { if (var_) t.push({ ad, tamam: !eksik }); };
+  ekle('Ateşleme/yanma', B & 1, B & 16); ekle('Yakıt sistemi', B & 2, B & 32); ekle('Genel parçalar', B & 4, B & 64);
+  const dizel = !!(B & 8);
+  (dizel ? ['NMHC katalizör', 'NOx sistemi', null, 'Turbo basıncı', null, 'Egzoz sensörü', 'Partikül filtresi', 'EGR sistemi']
+         : ['Katalizör', 'Isıtmalı katalizör', 'Yakıt buharı', 'İkincil hava', null, 'Oksijen sensörü', 'Oksijen ısıtıcı', 'EGR sistemi'])
+    .forEach((ad, i) => ad && ekle(ad, C & (1 << i), D & (1 << i)));
+  return { lamba: !!(A & 128), adet: A & 127, dizel, testler: t };
+}
+
+class Elm {
+  constructor(tasima, log) {
+    this.t = tasima; this.log = log || (() => {}); this.zincir = Promise.resolve(); this.bekleyen = null; this.buf = '';
+    this.bagli = false; this.can = false; this.hizli = false; this.destek = []; this.onKopma = null;
+    this.t.ondata = s => this._veri(s);
+    this.t.onclose = () => { const v = this.bagli; this.bagli = false; if (this.bekleyen) this.bekleyen.red(new ObdError('KOPTU')); if (v && this.onKopma) this.onKopma(); };
+  }
+  _veri(s) {
+    this.buf += s; const i = this.buf.indexOf('>');
+    if (i >= 0 && this.bekleyen) { const r = this.buf.slice(0, i); this.buf = ''; this.log('<', r.replace(/[\r\n]+/g, ' | ')); this.bekleyen.ok(r); }
+  }
+  _tek(cmd, ms) {
+    return new Promise((ok, red) => {
+      let saat; const son = f => x => { clearTimeout(saat); this.bekleyen = null; f(x); };
+      this.buf = ''; this.bekleyen = { ok: son(ok), red: son(red) };
+      saat = setTimeout(() => this.bekleyen && this.bekleyen.red(new ObdError('ZAMAN')), ms);
+      this.log('>', cmd || '(kes)'); this.t.send(cmd + '\r');
+    });
+  }
+  /* Komutlar sirayla gider; ayni anda iki soru sorulmaz. */
+  komut(cmd, ms = 5000) {
+    const is = async () => {
+      try { return await this._tek(cmd, ms); }
+      catch (e) { if (e.kod === 'ZAMAN') { try { await this._tek('', 1200); } catch (_) {} } throw e; }
+    };
+    const p = this.zincir.then(is, is); this.zincir = p.catch(() => {}); return p;
+  }
+  async at(cmd, ms) { return ayikla(await this.komut(cmd, ms), cmd).join(' '); }
+  async sor(cmd, ms) {
+    const { list, hata } = mesajlar(await this.komut(cmd, ms), cmd), sv = parseInt(cmd.slice(0, 2), 16);
+    const iyi = list.filter(m => m[0] === sv + 0x40); if (iyi.length) return iyi;
+    if (list.some(m => m[0] === 0x7F)) throw new ObdError('RED');
+    throw new ObdError(hata || 'VERI_YOK');
+  }
+  async baglan({ host, port, protokol = 'oto', adim = () => {} }) {
+    adim('Adaptöre bağlanılıyor');
+    await this.t.connect(host, port); this.bagli = true;
+    adim('Adaptör hazırlanıyor');
+    let kim = ''; try { kim = await this.at('ATZ', 5000); } catch (e) { if (e.kod === 'KOPTU') throw e; }
+    let e0 = ''; try { e0 = await this.at('ATE0', 3000); } catch (e) { if (e.kod === 'KOPTU') throw e; }
+    if (!/OK|ELM/.test(e0 + kim)) throw new ObdError('ADAPTOR');
+    for (const c of ['ATL0', 'ATS0', 'ATH0', 'ATAT1', 'ATST64']) await this.at(c, 3000);
+    if (!/ELM|OBD|V\d/.test(kim)) kim = await this.at('ATI', 3000);
+    this.kimlik = (kim.match(/(ELM|OBD)[^ ]* ?V?[\d.A-Z]*/) || [kim])[0];
+    const dene = protokol === 'oto' ? ['5', '5', '4', '0'] : [protokol, protokol];
+    let son, m;
+    for (const p of dene) {
+      adim(p === '0' ? 'Bütün protokoller taranıyor' : 'Motor beynine bağlanılıyor');
+      await this.at('ATPC', 3000).catch(() => {}); await this.at('ATSP' + p, 3000);
+      try { m = await this.sor('0100', p === '0' ? 30000 : 12000); break; } catch (e) { son = e; if (e.kod === 'KOPTU') throw e; }
+    }
+    if (!m) throw new ObdError(son.kod === 'VERI_YOK' || son.kod === 'HAT' || son.kod === 'ZAMAN' ? 'ECU_YOK' : son.kod);
+    const dpn = (await this.at('ATDPN', 3000)).replace(/ /g, ''); this.protokol = dpn.slice(-1);
+    this.can = /[6-9A-C]/.test(this.protokol);
+    adim('Desteklenen bilgiler okunuyor'); await this._destek(m);
+    if (this.destek.includes('0C')) { try { await this.sor('010C1', 4000); this.hizli = true; } catch (_) { this.hizli = false; } }
+    return { kimlik: this.kimlik, protokol: this.protokol, destek: this.destek };
+  }
+  async _destek(ilk) {
+    const s = new Set(); let taban = 0, m = ilk;
+    while (m) {
+      let devam = false;
+      for (const x of m) for (let i = 0; i < 32; i++) if (x[2 + (i >> 3)] & (128 >> (i & 7))) { const p = taban + i + 1; s.add(hex2(p)); if (i === 31) devam = true; }
+      taban += 32; if (!devam || taban > 0xA0) break;
+      try { m = await this.sor('01' + hex2(taban)); } catch (_) { m = null; }
+    }
+    this.destek = [...s];
+  }
+  olcumler() { return this.destek.filter(p => PID[p]); }
+  async oku(pid) {
+    const m = await this.sor('01' + pid + (this.hizli ? '1' : ''), 3000), x = m.find(y => y[1] === parseInt(pid, 16));
+    return x ? pidCoz(pid, x.slice(2)) : null;
+  }
+  async voltaj() { const v = parseFloat(((await this.at('ATRV', 2500)).match(/\d+\.?\d*/) || [])[0]); return v > 1 && v < 30 ? v : null; }
+  async durum() { const m = await this.sor('0101'); return hazirlik(m[0].slice(2)); }
+  /* Cevap gelmezse "ariza yok" denmez: hata yukari cikar. */
+  async kodlar() { return dtcListe(await this.sor('03', 8000), 3, this.can); }
+  async bekleyenKodlar() { try { return dtcListe(await this.sor('07', 8000), 7, this.can); } catch (e) { if (e.kod === 'VERI_YOK' || e.kod === 'RED') return null; throw e; } }
+  async donmus() {
+    try {
+      const m = (await this.sor('020200'))[0]; if (!m[3] && !m[4]) return null;
+      const r = { kod: dtcCoz(m[3], m[4]), deger: {} };
+      for (const p of ['04', '05', '0B', '0C', '0D', '0F', '10', '23']) {
+        try { const x = (await this.sor('02' + p + '00'))[0], v = pidCoz(p, x.slice(3)); if (v !== null) r.deger[p] = v; } catch (e) { if (e.kod === 'KOPTU') throw e; }
+      }
+      return r;
+    } catch (e) { if (e.kod === 'KOPTU') throw e; return null; }
+  }
+  async sasi() {
+    try {
+      const m = await this.sor('0902', 6000); let b = [];
+      if (this.can) b = m[0].slice(3); else m.slice().sort((x, y) => x[2] - y[2]).forEach(x => b.push(...x.slice(3)));
+      const s = String.fromCharCode(...b.filter(c => c > 32 && c < 127)); return /^[A-HJ-NPR-Z0-9]{17}$/.test(s) ? s : null;
+    } catch (e) { if (e.kod === 'KOPTU') throw e; return null; }
+  }
+  async sil() {
+    const d = await this.oku('0C'); if (d === null) throw new ObdError('VERI_YOK'); if (d > 0) throw new ObdError('MOTOR_ACIK');
+    await this.sor('04', 10000); return true;
+  }
+  kapat() { this.bagli = false; this.t.close(); }
+}
+
+/* Uzman ekrani: yalniz okuma komutlari. Yazma, kodlama, silme buradan gitmez. */
+function guvenliMi(c) {
+  c = c.replace(/ /g, '').toUpperCase();
+  if (/^AT/.test(c)) return !/^AT(PP|@|SD|BRD|BRT|CV|LP|WM|MA)/.test(c);
+  if (/^10(81|C0)$/.test(c)) return true;
+  return /^([0-9A-F]{2})+[0-9A-F]?$/.test(c) && ['01', '02', '03', '05', '06', '07', '09', '12', '13', '17', '18', '19', '1A', '21', '22', '3E'].includes(c.slice(0, 2));
+}
+
+/* Olculen degerlerden bulgu cikarir. sev: 0 iyi, 1 bilgi, 2 dikkat, 3 acil */
+function bulgular({ kodlar = [], bekleyen = [], v = {}, volt = null, DTC }) {
+  const r = [], ekle = (sev, bas, acik) => r.push({ sev, bas, acik }), devir = v['0C'], acik = devir > 300, su = v['05'];
+  if (volt !== null) {
+    const y = volt.toFixed(1) + ' V';
+    if (acik) {
+      if (volt < 13) ekle(2, 'Şarj zayıf: ' + y, 'Motor çalışırken 13,5–14,8 V beklenir. Kayışa, şarj dinamosuna ve akü kutup başlarına bak.');
+      else if (volt > 15.2) ekle(3, 'Şarj fazla: ' + y, 'Dinamo regülatörü bozuk olabilir. Yüksek voltaj aküye ve beyinlere zarar verir.');
+      else ekle(0, 'Şarj normal: ' + y, 'Dinamo aküyü besliyor.');
+    } else if (volt < 11.8) ekle(2, 'Akü çok düşük: ' + y, 'Düşük voltaj sahte arıza kodları da üretir. Önce aküyü şarj et, sonra kodları yeniden oku.');
+    else if (volt < 12.3) ekle(1, 'Akü biraz düşük: ' + y, 'Kontak açıkken bir miktar düşer. Marş ağırsa Akü testini yap.');
+    else ekle(0, 'Akü voltajı iyi: ' + y, 'Marş gücünü görmek için Akü testini yap.');
+  }
+  if (su !== undefined) {
+    if (su <= -39) ekle(2, 'Su sıcaklık sensörü okunmuyor', '-40 °C görünüyor; bu genelde sensör soketi çıkmış ya da kablosu kopuk demektir.');
+    else if (su >= 110) ekle(3, 'Motor çok sıcak: ' + su + ' °C', 'Motoru durdur, soğumadan radyatör kapağını açma. Su seviyesine, fana ve termostata bak.');
+    else if (acik && su < 70 && v['1F'] > 1200) ekle(2, 'Motor ısınmıyor: ' + su + ' °C', '20 dakikadan uzun çalışmış ama ısınmamış. Termostat açık kalmış olabilir.');
+    else if (acik && su >= 75) ekle(0, 'Motor sıcaklığı normal: ' + su + ' °C', 'Çalışma sıcaklığında.');
+  }
+  if (devir === 0 && v['0B'] !== undefined && v['33'] !== undefined && Math.abs(v['0B'] - v['33']) > 10)
+    ekle(2, 'Emme basınç sensörü şüpheli', 'Motor dururken manifold (' + v['0B'] + ' kPa) ile hava basıncı (' + v['33'] + ' kPa) aynı olmalı. Sensöre ve soketine bak.');
+  const rail = v['23'] !== undefined ? v['23'] : v['59'];
+  if (rail !== undefined && devir > 600 && devir < 1100) {
+    if (rail < 150) ekle(2, 'Rölantide rail basıncı düşük: ' + Math.round(rail) + ' bar', 'Bu tip motorda rölantide kabaca 200–350 bar beklenir. Mazot filtresi, hava kaçağı ve enjektör geri dönüşüne bak.');
+    else ekle(0, 'Rail basıncı oluşuyor: ' + Math.round(rail) + ' bar', 'Yüksek basınç pompası çalışıyor.');
+  }
+  const hepsi = [...new Set([...kodlar, ...bekleyen])];
+  if (DTC) {
+    const g = hepsi.map(k => DTC.bul(k)), say = f => g.filter(f).length;
+    if (say(x => x.elektrik) >= 3) ekle(2, 'Birden çok sensör aynı anda hata veriyor', 'Hepsinin birden bozulması zor. Parça almadan önce akü, şase bağlantıları, motor tesisatı ve 5 V beslemeye bak.');
+    if (hepsi.some(k => ['P0087', 'P1113', 'P0093', 'P0094'].includes(k)) && hepsi.some(k => /^P026[369]|^P0272/.test(k)))
+      ekle(2, 'Basınç düşük ve bir silindir dengesiz', 'İkisi birlikte gelince önce o silindirin enjektöründen geri dönüş kaçağına bak.');
+    if (hepsi.some(k => ['P0401', 'P0402', 'P0409', 'P0490', 'P1461'].includes(k)) && hepsi.some(k => /^P010[0-4]$/.test(k)))
+      ekle(2, 'EGR ve hava ölçer birlikte hata veriyor', 'Beyin EGR’yi hava ölçerden hesaplar. EGR almadan önce hava ölçeri ve emme hortumlarını kontrol et.');
+  }
+  return r.sort((a, b) => b.sev - a.sev);
+}
+const X = { Elm, ObdError, ACIKLA, PID, mesajlar, dtcCoz, dtcListe, pidCoz, hazirlik, guvenliMi, bulgular };
+if (typeof module !== 'undefined') module.exports = X; g.OBD = X;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script><script>/* Ariza kodu tablosu. G = konu: [aciliyet 1-3, elektriksel mi, ne olur, sebepler, kontroller] */
+(function (g) {
+'use strict';
+const G = {
+rail:[3,0,'Common rail’deki mazot basıncı beynin istediği değerde değil. Çekiş düşer, motor korumaya geçer ya da stop eder.',['Tıkalı mazot filtresi','Mazot hattında hava kaçağı','Enjektör geri dönüş kaçağı','Basınç/debi ayar valfi','Yüksek basınç pompası'],['Mazot filtresi en son ne zaman değişti, bak','El pompası ve şeffaf hortumda hava kabarcığı ara','Mazot kokusu veya sızıntı var mı bak','Enjektör geri dönüş testini yap','Canlı ekranda gaz verince rail basıncı yükseliyor mu izle']],
+kacak:[3,0,'Beyin yakıt sisteminde kaçak algıladı. Yüksek basınçlı mazot tehlikelidir, yangın riski vardır.',['Yüksek basınç borusu veya rakoru','Enjektörden geri kaçak','Pompa contası'],['Motoru durdur, sızıntıyı motor kapalıyken ara','Çalışan motorda borulara elini yaklaştırma','Geri dönüş testini yap']],
+railsen:[2,1,'Rail basınç sensörünün sinyali hatalı. Beyin gerçek basıncı bilemez; zor çalışma ve güç kaybı olur.',['Sensör soketi','Kablo kopuk veya kısa devre','Sensörün kendisi'],['Soketi sök, pas ve yağ var mı bak','Sensöre 5 V geliyor mu ölç','Motor dururken basınç sıfıra yakın olmalı']],
+ayar:[2,1,'Yakıt basıncını ayarlayan valfin elektrik devresinde sorun var.',['Valf soketi','Kablo hasarı','Valf bobini'],['Pompa üstündeki soketi kontrol et','Bobin direncini ölç','Kabloda ezilme ara']],
+enj:[3,1,'Bu silindirin enjektör devresinde hata var. Motor tekler, titrer veya hiç çalışmaz.',['Enjektör soketi','Enjektör kablosu','Enjektör','Beyindeki enjektör sürücüsü'],['Enjektörler çalışırken yüksek voltaj taşır, soketi motor kapalıyken sök','Sokette yağ ve pas ara','Hata aynı silindirde mi kalıyor, silip tekrar oku']],
+denge:[2,0,'Bu silindir diğerlerinden farklı güç üretiyor. Beyin farkı kapatmaya çalışıyor ama sınırına geldi.',['Enjektör kirli veya aşınmış','Enjektör pulundan kaçak','Kompresyon düşük'],['Enjektör dibinde siyah kurum ve “çuf çuf” sesi ara','Geri dönüş testini yap','Kompresyon ölçtür']],
+enjbes:[3,1,'Enjektörlerin ortak beslemesinde sorun var. Birden çok silindir aynı anda etkilenir.',['Tesisatta kısa devre','Bir enjektörde kısa devre','Beyin sürücüsü'],['Enjektör tesisatını gözle kontrol et','Enjektörleri motor kapalıyken tek tek ayırıp hatayı izle']],
+tekleme:[2,0,'Motor teklemesi algılandı.',['Enjektör','Kompresyon kaybı','Yakıtta hava'],['Hangi silindir olduğuna bak','Enjektör dengesini kontrol et','Kompresyon ölçtür']],
+maf:[2,1,'Hava ölçerin (MAF) sinyali hatalı. Siyah duman, güç kaybı ve EGR hatası yapabilir.',['Kirli veya bozuk hava ölçer','Soket teması','Ölçerden sonra hava kaçağı','Tıkalı hava filtresi'],['Hava filtresine bak','Emme hortumlarında yırtık ara','Soketi kontrol et','Gaz verince MAF değeri yükselmeli']],
+map:[2,1,'Manifold/turbo basınç sensörünün sinyali hatalı.',['Sensör deliği kurumla tıkalı','Soket teması','Sensör'],['Sensörü söküp kurumunu temizle','Motor dururken değer hava basıncına eşit olmalı','Soketi kontrol et']],
+baro:[1,1,'Hava basıncı sensörünün değeri hatalı. Bu sensör çoğu beyinde kartın üzerindedir.',['Beyin içi sensör','Sensör beslemesi'],['Kodu sil, geri geliyor mu izle','Değer deniz seviyesinde 100 kPa civarı olmalı, rakımla düşer']],
+turboaz:[2,0,'Turbo yeterli basınç üretmiyor. Çekiş zayıflar.',['Patlak veya çıkmış turbo hortumu','Emiş kaçağı','Wastegate açık kalmış','Turbo yıpranmış'],['Turbo hortumlarında yağ izi ve yırtık ara','Gaz verince manifold basıncını canlı izle','Turbo milinde boşluk var mı baktır']],
+turbocok:[3,0,'Turbo basıncı sınırı aştı. Uzun sürerse motora zarar verir.',['Wastegate sıkışmış','Kontrol hortumu çıkmış','Basınç sensörü yanlış okuyor'],['Aracı zorlama','Wastegate kolu serbest hareket ediyor mu bak','Vakum/basınç hortumlarını kontrol et']],
+turbovalf:[2,1,'Turbo basınç kontrol devresinde elektriksel hata var.',['Kontrol valfi','Soket veya kablo'],['Bu motorun bazı sürümlerinde bu valf hiç yoktur, önce araçta var mı bak','Soketi ve kabloyu kontrol et']],
+iat:[1,1,'Emme havası sıcaklık sensörünün sinyali hatalı. Bu sensör çoğu zaman hava ölçerin içindedir.',['Soket teması','Hava ölçer','Kablo'],['-40 °C görünüyorsa kablo açık, çok yüksekse kısa devre düşün','Soğuk motorda dış hava sıcaklığına yakın olmalı']],
+su:[2,1,'Motor suyu sıcaklık sensörünün sinyali hatalı. Zor çalışma ve sürekli dönen fan yapabilir.',['Sensör','Soket teması','Su eksik, sensör havada kalmış'],['Su seviyesine motor soğukken bak','Soğuk motorda dış hava sıcaklığına yakın olmalı','Soketi kontrol et']],
+termo:[1,0,'Motor beklenen sürede ısınmıyor. Yakıt tüketimi artar, kalorifer zayıf üfler.',['Termostat açık kalmış','Su eksik','Sıcaklık sensörü'],['Yolda sıcaklık 80 °C altına düşüyorsa termostatı değiştir']],
+hararet:[3,0,'Motor aşırı ısındı. Devam etmek silindir kapağını yakabilir.',['Su eksik','Fan çalışmıyor','Termostat kapalı kalmış','Devirdaim pompası'],['Güvenli yerde hemen dur, motoru kapat','Soğumadan kapağı açma','Fan ve su seviyesine bak']],
+mazotisi:[1,1,'Mazot sıcaklık sensörünün sinyali hatalı.',['Soket teması','Kablo','Sensör'],['Mazot hattındaki sensör soketine bak','Soğuk motorda hava sıcaklığına yakın olmalı']],
+krank:[3,1,'Krank sensöründen doğru sinyal gelmiyor. Motor aniden stop edebilir ya da hiç çalışmaz.',['Krank sensörü','Kablo hasarı','Sinyal halkası kirli veya hasarlı'],['Marşta canlı ekranda devir görünüyor mu bak','Sensör ucunu metal tozundan temizle','Kabloyu gözle kontrol et']],
+eksantrik:[2,1,'Eksantrik sensörünün sinyali hatalı. Uzun marş ve zor çalışma yapar.',['Sensör','Soket veya kablo','Sensör aralığı','Triger kayışı atlaması'],['Soketi kontrol et','Sorun kayış değişiminden sonra başladıysa triger ayarını kontrol ettir']],
+kizdirma:[1,1,'Kızdırma (ısıtma) devresinde hata var. Soğukta zor çalışma ve ilk anda duman yapar.',['Kızdırma rölesi','Kızdırma bujisi','Röle sigortası veya kablosu'],['Kontak açılınca bujilere 12 V geliyor mu ölç','Her bujinin direncini ölç (genelde 1 ohm’un altı)','Sıcakken sorunsuzsa acil değildir']],
+egr:[2,0,'EGR (egzoz geri dönüş) akışı hedeften farklı. Güç kaybı, duman ve düzensiz rölanti yapabilir.',['EGR valfi kurumlu veya sıkışmış','Hava ölçer yanlış okuyor','Emme kaçağı'],['EGR’yi söküp kurumunu temizle','Hava ölçeri de kontrol et','Kodu silip 50 km sonra tekrar oku']],
+egrelk:[2,1,'EGR valfinin elektrik devresi veya konum sinyali hatalı.',['Soket teması','Valf motoru veya bobini','Kurumdan sıkışma'],['Soketi kontrol et','Valf serbest açılıp kapanıyor mu bak','Temizlikten sonra kodu sil']],
+kelebek:[2,1,'Emme/EGR kelebeği devresinde hata var.',['Kelebek motoru','Soket','Kurum'],['Kelebek serbest dönüyor mu bak','Soketi kontrol et']],
+kat:[1,0,'Katalizör beklenen kadar temizlemiyor.',['Katalizör yıpranmış','Egzoz kaçağı'],['Egzozda kaçak ara','Diğer kodlar varsa önce onları çöz']],
+dpf:[2,0,'Partikül filtresi verimi veya basıncı uygun değil.',['Filtre dolu','Fark basınç sensörü'],['Bu motorun çoğu sürümünde partikül filtresi yoktur, önce araçta var mı bak','Fark basınç hortumlarını kontrol et']],
+fan:[2,1,'Radyatör fanı devresinde hata var. Trafikte hararet yapabilir.',['Fan rölesi','Fan motoru','Fan direnci','Sigorta'],['Klimayı aç, fan dönmeli','Röle ve sigortayı kontrol et','Dururken su sıcaklığını canlı izle']],
+isitici:[1,1,'Ek ısıtıcı (PTC) devresinde hata var. Kalorifer geç ısınır, sürüşü etkilemez.',['Isıtıcı rölesi','Isıtıcı','Kablo'],['Röle ve sigortaya bak']],
+klima:[1,1,'Klima gaz basınç sensörü veya devresi hatalı. Klima devreye girmeyebilir.',['Klima gazı az','Sensör','Soket'],['Gaz miktarını ölçtür','Soketi kontrol et']],
+hiz:[1,1,'Araç hız bilgisi hatalı. Hız göstergesi ve rölanti etkilenebilir.',['Hız sensörü','Kablo','ABS’den gelen bilgi'],['Yürürken canlı hız değeri gösterge ile uyuyor mu bak']],
+pedal:[3,1,'Gaz pedalı sensöründeki iki sinyal birbiriyle uyuşmuyor ya da biri yok. Araç güvenlik için gücü kısar.',['Pedal sensörü','Soket teması','Kablo'],['Canlı ekranda pedala yavaşça bas, değer düzgün artmalı','Pedal soketini kontrol et','Çözmeden uzun yola çıkma']],
+fren:[2,1,'Fren pedalı anahtarının sinyali tutarsız. Stop lambaları da etkilenebilir.',['Fren anahtarı','Anahtar ayarı','Soket'],['Stop lambaları yanıp sönüyor mu hemen bak','Pedal üstündeki anahtarı kontrol et']],
+debriyaj:[1,1,'Debriyaj pedalı anahtarının sinyali hatalı.',['Debriyaj anahtarı','Anahtar ayarı'],['Pedal üstündeki anahtarı kontrol et']],
+volt:[2,1,'Araç voltajı normal sınırın dışında. Düşük voltaj başka sahte kodlar da üretir.',['Zayıf akü','Şarj dinamosu','Gevşek kutup başı veya şase'],['Akü ekranındaki testi yap','Kutup başlarını temizle ve sık','Sonra kodları silip tekrar oku']],
+role:[3,1,'Motor beynini besleyen ana röle devresinde hata var. Motor aniden stop edebilir.',['Ana röle','Sigorta','Kablo teması'],['Motor bölmesindeki röle ve sigortaları kontrol et']],
+besv:[3,1,'Sensörlere giden 5 V besleme bozuk. Birçok sensör aynı anda hata verir.',['Bir sensör 5 V’u kısa devre ediyor','Tesisat hasarı','Beyin'],['Sensör soketlerini tek tek çıkar, 5 V geri geliyor mu ölç']],
+ecu:[3,0,'Motor beyninin iç kontrolü hata verdi.',['Düşük akü voltajı','Yarım kalmış yazılım','Beyin arızası'],['Önce aküyü ve beyin beslemesini kontrol et','Kodu sil, geri gelirse beyin tamircisine göster']],
+kodlama:[2,0,'Motor beyninin araç kodlaması yapılmamış veya eksik.',['Beyin değişmiş','Kodlama yarım kalmış'],['Peugeot teşhis cihazıyla (DiagBox) kodlama gerekir']],
+immo:[3,1,'İmmobilizer (anahtar tanıma) hatası. Motor çalışmayabilir veya hemen stop eder.',['Anahtar çipi','Kontak anten halkası','BSI ile beyin haberleşmesi'],['Yedek anahtarla dene','Akü yeni bağlandıysa kontağı kapatıp 1 dakika bekle']],
+can:[2,1,'Beyinler arasındaki haberleşme koptu.',['Akü zayıflamış veya sökülmüş','Haberleşme kablosu','Karşıdaki beyin'],['Aküyü kontrol et, kodu sil','Geri gelirse adı geçen beynin beslemesine bak']],
+emis:[2,0,'Emilen hava miktarı ölçülenle uyuşmuyor.',['Emme kaçağı','Hava ölçer','EGR açık kalmış'],['Hava filtresinden manifolda kadar hortumları kontrol et','EGR ve hava ölçere bak']],
+mazotsu:[3,0,'Mazotta su algılandı. Su, pompa ve enjektörleri bozar.',['Kötü mazot','Filtrede su birikmiş','Sensör'],['Filtrenin suyunu boşalt','Filtreyi değiştir']],
+lamba:[1,1,'Göstergedeki bir uyarı lambasının devresinde hata var.',['Gösterge','Kablo'],['Kontak açılınca lamba yanıyor mu bak']],
+guven:[3,0,'Beynin güvenlik denetimi hata buldu; yakıtı kesmiş veya gücü kısmış olabilir.',['Pedal sensörü','Krank sensörü','Beyin'],['Yanındaki diğer kodları önce çöz','Tekrar ederse beyni kontrol ettir']],
+marj:[2,1,'Marş rölesi devresinde hata var.',['Röle','Kontak','Kablo'],['Marş basarken röle sesi geliyor mu dinle']],
+sarj:[2,1,'Şarj dinamosu kontrol devresinde hata var.',['Dinamo','Kablo','Kayış'],['Akü ekranındaki testi yap']],
+pompa:[2,1,'Yakıt pompası kontrol devresinde hata var.',['Röle veya sigorta','Pompa','Kablo'],['Bu motorun bazı sürümlerinde elektrikli pompa yoktur, önce araçta var mı bak','Röle ve sigortaya bak']],
+sanz:[1,0,'Şanzıman sistemi arıza bildirdi.',['Şanzıman beyni'],['Araç düz vitesse bu kodu silip tekrar oku']]
+};
+/* kod|konu|ad   (U = ureticiye ozel, ad 2WZ-TV/DV4TD listesinden) */
+const T = `P0001|ayar|Yakıt debi valfi devresi açık
+P0002|ayar|Yakıt debi valfi akımı uygun değil
+P0003|ayar|Yakıt debi valfi şaseye kısa
+P0004|ayar|Yakıt debi valfi artıya kısa
+P0045|turbovalf|Turbo basınç kontrol devresi
+P0069|map|Manifold ve hava basıncı uyuşmuyor
+P0087|rail|Rail basıncı çok düşük
+P0088|rail|Rail basıncı çok yüksek
+P0089|rail|Yakıt basınç regülatörü iyi çalışmıyor
+P0090|ayar|Yakıt basınç valfi devresi
+P0091|ayar|Yakıt basınç valfi devresi düşük
+P0092|ayar|Yakıt basınç valfi devresi yüksek
+P0093|kacak|Yakıt sisteminde büyük kaçak
+P0094|kacak|Yakıt sisteminde küçük kaçak
+P0095|iat|Emme havası sensörü 2 devresi
+P0096|iat|Emme havası sensörü 2 değeri mantıksız
+P0097|iat|Emme havası sensörü 2 düşük
+P0098|iat|Emme havası sensörü 2 yüksek
+P0100|maf|Hava ölçer devresi
+P0101|maf|Hava ölçer değeri mantıksız
+P0102|maf|Hava ölçer sinyali düşük
+P0103|maf|Hava ölçer sinyali yüksek
+P0104|maf|Hava ölçer sinyali kesik kesik
+P0105|map|Manifold basınç sensörü devresi
+P0106|map|Manifold/hava basıncı değeri mantıksız
+P0107|map|Manifold/hava basıncı sinyali düşük
+P0108|map|Manifold/hava basıncı sinyali yüksek
+P0110|iat|Emme havası sensörü devresi
+P0111|iat|Emme havası sensörü değeri mantıksız
+P0112|iat|Emme havası sensörü düşük
+P0113|iat|Emme havası sensörü yüksek
+P0115|su|Motor suyu sensörü devresi
+P0116|su|Motor suyu sensörü değeri mantıksız
+P0117|su|Motor suyu sensörü düşük
+P0118|su|Motor suyu sensörü yüksek
+P0128|termo|Motor ısınmıyor (termostat)
+P0180|mazotisi|Mazot sıcaklık sensörü devresi
+P0181|mazotisi|Mazot sıcaklık değeri mantıksız
+P0182|mazotisi|Mazot sıcaklık sensörü düşük
+P0183|mazotisi|Mazot sıcaklık sensörü yüksek
+P0190|railsen|Rail basınç sensörü devresi
+P0191|railsen|Rail basınç sensörü değeri mantıksız
+P0192|railsen|Rail basınç sensörü düşük
+P0193|railsen|Rail basınç sensörü yüksek
+P0200|enj|Enjektör devresi
+P0201|enj|1. silindir enjektör devresi
+P0202|enj|2. silindir enjektör devresi
+P0203|enj|3. silindir enjektör devresi
+P0204|enj|4. silindir enjektör devresi
+P0215|role|Motor durdurma/ana röle devresi
+P0217|hararet|Motor aşırı ısındı
+P0222|pedal|Gaz pedalı sensörü 1. sinyal düşük
+P0223|pedal|Gaz pedalı sensörü 1. sinyal yüksek
+P0227|pedal|Gaz pedalı sensörü 2. sinyal düşük
+P0228|pedal|Gaz pedalı sensörü 2. sinyal yüksek
+P0230|pompa|Yakıt pompası devresi
+P0234|turbocok|Turbo basıncı fazla
+P0235|map|Turbo basınç sensörü devresi
+P0236|map|Turbo basınç sensörü değeri mantıksız
+P0237|map|Turbo basınç sensörü düşük
+P0238|map|Turbo basınç sensörü yüksek
+P0243|turbovalf|Wastegate valfi devresi
+P0251|ayar|Pompa yakıt ölçüm kontrolü
+P0261|enj|1. silindir enjektör devresi düşük
+P0262|enj|1. silindir enjektör devresi yüksek
+P0263|denge|1. silindir dengesi bozuk
+P0264|enj|2. silindir enjektör devresi düşük
+P0265|enj|2. silindir enjektör devresi yüksek
+P0266|denge|2. silindir dengesi bozuk
+P0267|enj|3. silindir enjektör devresi düşük
+P0268|enj|3. silindir enjektör devresi yüksek
+P0269|denge|3. silindir dengesi bozuk
+P0270|enj|4. silindir enjektör devresi düşük
+P0271|enj|4. silindir enjektör devresi yüksek
+P0272|denge|4. silindir dengesi bozuk
+P0299|turboaz|Turbo basıncı yetersiz
+P0300|tekleme|Rastgele tekleme
+P0301|tekleme|1. silindir tekliyor
+P0302|tekleme|2. silindir tekliyor
+P0303|tekleme|3. silindir tekliyor
+P0304|tekleme|4. silindir tekliyor
+P0335|krank|Krank sensörü devresi
+P0336|krank|Krank sensörü sinyali mantıksız
+P0337|krank|Krank sensörü sinyali düşük
+P0338|krank|Krank sensörü sinyali yüksek
+P0339|krank|Krank sensörü sinyali kesik kesik
+P0340|eksantrik|Eksantrik sensörü devresi
+P0341|eksantrik|Eksantrik sensörü sinyali mantıksız
+P0342|eksantrik|Eksantrik sensörü sinyali düşük
+P0343|eksantrik|Eksantrik sensörü sinyali yüksek
+P0344|eksantrik|Eksantrik sensörü sinyali kesik kesik
+P0380|kizdirma|Kızdırma devresi
+P0381|kizdirma|Kızdırma lambası devresi
+P0400|egr|EGR akışı
+P0401|egr|EGR akışı yetersiz
+P0402|egr|EGR akışı fazla
+P0403|egrelk|EGR kontrol devresi
+P0404|egrelk|EGR kontrolü sınır dışında
+P0405|egrelk|EGR konum sensörü düşük
+P0406|egrelk|EGR konum sensörü yüksek
+P0409|egrelk|EGR konum sensörü devresi
+P0420|kat|Katalizör verimi düşük
+P0480|fan|Fan 1 kontrol devresi
+P0481|fan|Fan 2 kontrol devresi
+P0487|kelebek|EGR kelebeği devresi
+P0488|kelebek|EGR kelebeği sınır dışında
+P0489|egrelk|EGR kontrol devresi düşük
+P0490|egrelk|EGR kontrol devresi yüksek
+P0495|fan|Fan devri yüksek
+P0500|hiz|Araç hız sensörü
+P0501|hiz|Araç hız bilgisi mantıksız
+P0504|fren|Fren anahtarı sinyalleri uyuşmuyor
+P0513|immo|Yanlış immobilizer anahtarı
+P0530|klima|Klima basınç sensörü devresi
+P0532|klima|Klima basınç sensörü düşük
+P0533|klima|Klima basınç sensörü yüksek
+P0560|volt|Sistem voltajı
+P0562|volt|Sistem voltajı düşük
+P0563|volt|Sistem voltajı yüksek
+P0571|fren|Fren anahtarı devresi
+P0573|fren|Fren anahtarı devresi yüksek
+P0600|can|Seri haberleşme hattı
+P0601|ecu|Beyin yazılım toplamı hatalı
+P0602|kodlama|Beyin programlama hatası
+P0603|ecu|Beyin kalıcı bellek hatası
+P0604|ecu|Beyin RAM hatası
+P0605|ecu|Beyin ROM hatası
+P0606|ecu|Beyin işlemci hatası
+P0607|ecu|Beyin performans hatası
+P0615|marj|Marş rölesi devresi
+P0620|sarj|Dinamo kontrol devresi
+P0627|pompa|Yakıt pompası kontrolü açık devre
+P0641|besv|5 V sensör beslemesi A
+P0651|besv|5 V sensör beslemesi B
+P0658|besv|Aktüatör beslemesi A düşük
+P0659|besv|Aktüatör beslemesi A yüksek
+P0670|kizdirma|Kızdırma modülü kontrol devresi
+P0671|kizdirma|1. silindir kızdırma bujisi
+P0672|kizdirma|2. silindir kızdırma bujisi
+P0673|kizdirma|3. silindir kızdırma bujisi
+P0674|kizdirma|4. silindir kızdırma bujisi
+P0683|kizdirma|Kızdırma modülü haberleşmesi
+P0685|role|Beyin ana rölesi devresi
+P0691|fan|Fan 1 devresi düşük
+P0692|fan|Fan 1 devresi yüksek
+P0693|fan|Fan 2 devresi düşük
+P0694|fan|Fan 2 devresi yüksek
+P0697|besv|5 V sensör beslemesi C
+P0700|sanz|Şanzıman arıza bildirdi
+P0704|debriyaj|Debriyaj anahtarı devresi
+P0830|debriyaj|Debriyaj anahtarı A devresi
+P2002|dpf|Partikül filtresi verimi düşük
+P2100|kelebek|Kelebek motoru devresi açık
+P2135|pedal|Kelebek/pedal sinyalleri uyuşmuyor
+P2137|pedal|Gaz pedalı sinyalleri uyuşmuyor
+P2141|kelebek|EGR kelebeği devresi düşük
+P2142|kelebek|EGR kelebeği devresi yüksek
+P2146|enjbes|Enjektör A grubu beslemesi açık
+P2147|enjbes|Enjektör A grubu beslemesi düşük
+P2148|enjbes|Enjektör A grubu beslemesi yüksek
+P2149|enjbes|Enjektör B grubu beslemesi açık
+P2263|turboaz|Turbo sistemi performansı
+P2264|mazotsu|Mazotta su sensörü devresi
+P2269|mazotsu|Mazotta su var
+P2279|emis|Emme sisteminde kaçak
+P2299|pedal|Fren ve gaz pedalı aynı anda basılı
+P2413|egr|EGR sistemi performansı
+U0001|can|Yüksek hızlı CAN hattı
+U0100|can|Motor beyniyle haberleşme yok
+U0121|can|ABS beyniyle haberleşme yok
+U0122|can|ESP beyniyle haberleşme yok
+U0140|can|BSI (gövde beyni) ile haberleşme yok
+U0155|can|Gösterge paneliyle haberleşme yok
+U0167|immo|İmmobilizer ile haberleşme yok
+U0416|can|ESP beyninden geçersiz veri`;
+const O = `P1113|rail|Rail basıncı çok düşük (kontrol sapması)
+P1114|guven|Enjeksiyon elektriksel olarak kesildi
+P1164|railsen|Rail basınç sensörü kayması
+P1165|rail|Rail basıncı ile valf akımı uyuşmuyor
+P1166|rail|Rail basıncı çok yüksek (kontrol sapması)
+P1167|rail|Rail basıncı dalgalanıyor
+P1169|enjbes|Piezo enjektör voltajı uygun değil
+P1192|guven|Yakıt hidrolik olarak kesildi
+P1197|enjbes|Piezo sürücü voltaj kontrolü
+P1198|rail|Yakıt debisi yetersiz
+P1210|ayar|Basınç kontrol valfi devresi açık
+P1349|kizdirma|Kızdırma rölesi devresi artıya kısa
+P1350|kizdirma|Kızdırma rölesi devresi açık veya şaseye kısa
+P1351|kizdirma|Kızdırma rölesi çekmiyor
+P1352|kizdirma|Kızdırma rölesi yapışık kalmış
+P1366|enj|1. silindir piezo enjektör
+P1367|enj|2. silindir piezo enjektör
+P1368|enj|3. silindir piezo enjektör
+P1369|enj|4. silindir piezo enjektör
+P1403|isitici|Ek ısıtıcı 1 devresi
+P1404|isitici|Ek ısıtıcı 2 devresi
+P1461|egrelk|EGR valf konumu sınır dışında
+P1602|lamba|Kızdırma lambası devresi
+P1606|lamba|Arıza lambası devresi
+P1608|lamba|Hararet lambası devresi
+P1613|kodlama|Beyin araç kodlaması yapılmamış
+P1621|ecu|Beyin iç haberleşmesi
+P1627|pedal|Pedal değeri mantıksız
+P1630|hiz|Hız bilgisi mantıksız
+P1641|enjbes|Piezo sürücü başlatılamadı
+P1667|guven|Pedal 2. sinyal dönüşümü mantıksız
+P1668|guven|Yakıt kesme mantıksız
+P1669|guven|Motor devri mantıksız
+P1672|guven|Azami devir denetimi
+P1673|guven|Zamanlama denetimi`;
+const M = {}; const yukle = (s, oz) => s.split('\n').forEach(l => { const [k, g_, ad] = l.split('|'); M[k] = { kod: k, konu: g_, ad, ozel: oz }; });
+yukle(T, false); yukle(O, true);
+const SIS = { P: 'Motor ve aktarma', C: 'Yürüyen aksam (ABS, direksiyon)', B: 'Gövde (airbag, klima, konfor)', U: 'Beyinler arası haberleşme' };
+const ALT = { 0: 'Yakıt ve hava ölçümü', 1: 'Yakıt ve hava ölçümü', 2: 'Enjektör ve yakıt devresi', 3: 'Ateşleme / kızdırma / tekleme', 4: 'Emisyon (EGR, egzoz)', 5: 'Hız, rölanti, voltaj', 6: 'Motor beyni ve çıkışları', 7: 'Şanzıman', 8: 'Şanzıman' };
+function bul(k) {
+  const m = M[k];
+  if (m) { const x = G[m.konu]; return { ...m, bilinen: true, sev: x[0], elektrik: !!x[1], ne: x[2], sebep: x[3], kontrol: x[4] }; }
+  const oz = k[1] === '1' || (k[0] === 'P' && k[1] === '3'), alt = k[0] === 'P' && (k[1] === '0' || k[1] === '2') ? ALT[k[2]] : null;
+  return { kod: k, bilinen: false, ozel: oz, sev: 2, elektrik: false, ad: alt || SIS[k[0]],
+    ne: 'Bu kodun açıklaması tabloda yok, uydurma yorum yapmıyorum. Bölümü: ' + SIS[k[0]] + (alt ? ' / ' + alt : '') + '. ' + (oz ? 'Peugeot’ya özel bir kod.' : 'Genel OBD kodu.'), sebep: [], kontrol: ['Kodu not al', 'Silip tekrar oku; geri geliyorsa Peugeot teşhis cihazıyla (DiagBox) baktır'] };
+}
+const X = { bul, M, G }; if (typeof module !== 'undefined') module.exports = X; g.DTC = X;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script><script>/* Demo arabasi: KWP konusan sahte ELM327. Gercek araba verisi degildir. */
+(function (g) {
+'use strict';
+const h = n => Math.max(0, Math.min(255, Math.round(n))).toString(16).toUpperCase().padStart(2, '0'), w = n => h(Math.floor(n / 256)) + h(Math.floor(n) % 256);
+class Sim {
+  constructor(o = {}) { this.o = Object.assign({ gecikme: 60, calisiyor: true, kodlar: ['0401', '1351', '0087'], bekleyen: ['0101'], kontak: true, initHata: 0 }, o); this.t0 = Date.now(); this.ilk = true; }
+  async connect() { if (this.o.agYok) throw new g.OBD.ObdError('AG'); }
+  close() {}
+  send(s) { const c = s.replace(/\r$/, '').toUpperCase(); if (this.o.sessiz === c) return; const r = this.cevap(c); setTimeout(() => this.ondata(r + '\r\r>'), this.o.gecikme); }
+  volt() { if (this.o.mars) { const t = Date.now() - this.o.mars; if (t < 900) return 9.8 + Math.random() * .5; if (t < 1600) return 12.6; return 14.2; } return this.o.calisiyor ? 14.1 + Math.random() * .1 : 12.4; }
+  deger(p) {
+    const t = (Date.now() - this.t0) / 1000, a = this.o.calisiyor, gaz = a ? Math.max(0, Math.sin(t / 5)) ** 2 : 0, d = a ? 820 + gaz * 1900 + Math.random() * 12 : 0;
+    return { '01': (this.o.kodlar.length ? h(128 + this.o.kodlar.length) : '00') + '0E8080', '04': h(a ? 55 + gaz * 150 : 0), '05': h(40 + Math.min(88, 64 + t / 3)), '0B': h(a ? 99 + gaz * 60 : 98), '0C': w(d * 4), '0D': h(gaz * 60), '0F': h(40 + 24), '10': w(a ? 900 + gaz * 4200 : 0), '1F': w(t), '21': w(37), '23': w(a ? 2450 + gaz * 7000 : 6), '31': w(412), '33': h(98), '42': w(this.volt() * 1000), '49': h(38 + gaz * 150) }[p];
+  }
+  cevap(c) {
+    if (c === 'ATZ') return '\r\rELM327 v1.5'; if (c === 'ATI') return 'ELM327 v1.5'; if (c === 'ATDPN') return '5'; if (c === 'ATRV') return this.volt().toFixed(1) + 'V';
+    if (/^AT/.test(c)) return 'OK'; if (!c) return 'STOPPED';
+    if (!this.o.kontak || this.o.initHata-- > 0) return 'BUS INIT: ...ERROR';
+    let on = ''; if (this.ilk) { on = 'BUS INIT: ...OK\r'; this.ilk = false; }
+    const m = c.slice(0, 2), p = c.slice(2, 4), kod = (s, l) => { if (!l.length) return s + '000000000000'; const r = []; for (let i = 0; i < l.length; i += 3) r.push(s + l.slice(i, i + 3).join('').padEnd(12, '0')); return r.join('\r'); };
+    if (m === '01') { const v = { '00': '983B8003', '20': 'A0006001', '40': '40800000' }[p] || this.deger(p); return on + (v ? '41' + p + v : 'NO DATA'); }
+    if (m === '02') { if (!this.o.kodlar.length) return 'NO DATA'; const v = { '02': this.o.kodlar[0], '04': h(140), '05': h(118), '0B': h(121), '0C': w(2150 * 4), '0D': h(64) }[p]; return v ? '42' + p + '00' + v : 'NO DATA'; }
+    if (m === '03') return kod('43', this.o.kodlar); if (m === '07') return kod('47', this.o.bekleyen);
+    if (m === '04') { this.o.kodlar = this.o.kalici || []; this.o.bekleyen = []; return '44'; }
+    if (c === '0902') return ['49020100000056', '49020246334445', '4902034D413030', '49020430303030', '49020530323036'].join('\r');
+    return '7F' + m + '11';
+  }
+}
+if (typeof module !== 'undefined') module.exports = Sim; g.Sim = Sim;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script><script>(function () {
+'use strict';
+const { Elm, ObdError, ACIKLA, PID, bulgular, guvenliMi } = OBD, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const depo = { al(k, v) { try { const x = localStorage.getItem('t206_' + k); return x ? JSON.parse(x) : v; } catch (_) { return v; } }, koy(k, v) { try { localStorage.setItem('t206_' + k, JSON.stringify(v)); } catch (_) {} } };
+const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.obd, yolla = o => native && native.postMessage(o);
+
+/* iPhone tarafindaki TCP baglantisi */
+class Yerel {
+  connect(host, port) {
+    return new Promise((ok, red) => {
+      const saat = setTimeout(() => { yolla({ op: 'kapat' }); bit(red, new ObdError('AG')); }, 20000);
+      const bit = (f, x) => { clearTimeout(saat); this.b = null; f(x); };
+      this.b = { ok: () => bit(ok), red: () => bit(red, new ObdError('AG')) };
+      window.__obd = { veri: s => this.ondata(s), durum: s => { if (s === 'hazir') this.b && this.b.ok(); else if (s === 'bekliyor') adim('iPhone “Yerel Ağ” izni sorarsa İzin Ver’e bas'); else if (this.b) this.b.red(); else this.onclose(); } };
+      yolla({ op: 'baglan', host, port });
+    });
+  }
+  send(s) { yolla({ op: 'gonder', veri: s }); }
+  close() { yolla({ op: 'kapat' }); }
+}
+const S = { sek: 'durum', hal: 'yok', demo: false, elm: null, sim: null, bilgi: null, v: {}, volt: null, sasi: null, kod: null, bek: null, don: null, haz: null, rap: null, hata: null, adim: '', is: null, gec: {}, sec: '0C', kay: null, kopuk: 0, aku: null };
+const ayar = Object.assign({ host: '192.168.0.10', port: 35000, protokol: 'oto' }, depo.al('ayar', {})); let kayitlar = depo.al('kayit', []); const gunluk = [];
+const log = (y, s) => { gunluk.push(new Date().toTimeString().slice(0, 8) + ' ' + y + ' ' + s); if (gunluk.length > 1500) gunluk.shift(); };
+const bekle = ms => new Promise(r => setTimeout(r, ms)), hataMetni = e => ACIKLA[e.kod] || 'Beklenmeyen hata: ' + e.message, fmt = (p, v) => v === null || v === undefined ? '–' : v.toFixed(PID[p][6]).replace('.', ',');
+const V = v => v === null || v === undefined ? '–' : v.toFixed(1).replace('.', ',') + ' V', tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+function adim(t) { S.adim = t; const e = $('#adim'); if (e) e.textContent = t; ustYaz(); }
+function ustYaz() { $('#ust').textContent = S.hal === 'bagli' ? (S.demo ? 'Demo araba, gerçek veri değil' : S.kopuk > 2 ? 'Beyin susuyor, kontak açık mı?' : 'Bağlı, ' + (S.elm.can ? 'CAN' : 'K-line')) : S.hal === 'baglaniyor' ? S.adim : 'Bağlı değil'; }
+
+async function baglan(demo) {
+  if (S.hal !== 'yok') return; S.demo = demo; S.hal = 'baglaniyor'; S.hata = null; S.v = {}; S.gec = {}; S.kod = S.bek = S.don = S.haz = S.rap = S.sasi = null; S.kopuk = 0;
+  S.sim = demo ? new Sim() : null; const elm = S.elm = new Elm(demo ? S.sim : new Yerel(), log); elm.onKopma = () => kopar(ACIKLA.KOPTU); ciz(); yolla({ op: 'uyanik', acik: true });
+  try {
+    await elm.baglan({ host: ayar.host, port: ayar.port, protokol: demo ? 'oto' : ayar.protokol, adim }); if (S.elm !== elm) return;
+    S.hal = 'bagli'; S.volt = await elm.voltaj().catch(() => null); if (S.elm !== elm) return;
+    S.sec = elm.olcumler().includes('0C') ? '0C' : elm.olcumler()[0]; ciz(); dongu(elm);
+  } catch (e) { if (S.elm === elm) kopar(hataMetni(e)); }
+}
+function kopar(neden) { const e = S.elm; S.elm = null; S.hal = 'yok'; S.is = null; S.aku = null; S.hata = neden || null; if (S.kay) kaydiBitir(); yolla({ op: 'uyanik', acik: false }); if (e) { e.onKopma = null; try { e.kapat(); } catch (_) {} } if ($('#d').open) $('#d').close(); ciz(); }
+
+/* Canli okuma: devir ve secili deger her turda, digerleri sirayla */
+async function dongu(elm) {
+  let i = 0, tur = 0;
+  while (S.elm === elm && S.hal === 'bagli') {
+    if (S.is || document.hidden) { await bekle(200); continue; }
+    const hepsi = elm.olcumler(), on = [...new Set(['0C', S.sec])].filter(p => hepsi.includes(p)), diger = hepsi.filter(p => !on.includes(p));
+    const sira = [...on]; for (let k = 0; k < 2 && diger.length; k++) sira.push(diger[i++ % diger.length]);
+    for (const p of sira) {
+      if (S.elm !== elm || S.is) break;
+      try { const v = await elm.oku(p); if (v !== null) { S.v[p] = v; (S.gec[p] = S.gec[p] || []).push([Date.now(), v]); if (S.gec[p].length > 600) S.gec[p].shift(); if (S.kay) S.kay.satir.push([Date.now(), p, v]); } if (S.kopuk) { S.kopuk = 0; ustYaz(); } }
+      catch (e) { if (e.kod === 'KOPTU') return; S.kopuk++; if (S.kopuk === 3) { S.v = {}; ustYaz(); guncelle(); } if (S.kopuk > 2) await bekle(1200); }
+      guncelle();
+    }
+    if (tur++ % 8 === 0 && S.elm === elm && !S.is) S.volt = await elm.voltaj().catch(() => S.volt);
+    if (S.demo) await bekle(60);
+  }
+}
+async function gorev(ad, f) {
+  if (S.is || S.hal !== 'bagli') return; const elm = S.elm; S.is = ad; ciz();
+  try { await f(elm); } catch (e) { if (S.elm === elm) { S.is = null; mesaj('Olmadı', hataMetni(e)); } } finally { if (S.elm === elm) { S.is = null; ciz(); } }
+}
+async function kodOku(elm) { adim('Arıza kodları okunuyor'); S.kod = await elm.kodlar(); adim('Bekleyen kodlar okunuyor'); S.bek = await elm.bekleyenKodlar(); adim('Arıza anı okunuyor'); S.don = await elm.donmus(); S.haz = await elm.durum().catch(() => null); }
+function raporYap() { return { t: Date.now(), demo: S.demo, sasi: S.sasi, kod: S.kod, bek: S.bek, don: S.don, haz: S.haz, volt: S.volt, v: Object.assign({}, S.v), bul: bulgular({ kodlar: S.kod, bekleyen: S.bek || [], v: S.v, volt: S.volt, DTC }) }; }
+function kaydet(r, ad) { r.ad = ad; kayitlar.unshift(r); kayitlar = kayitlar.slice(0, 60); depo.koy('kayit', kayitlar); }
+const muayene = () => gorev('muayene', async elm => {
+  await kodOku(elm); if (!S.sasi) { adim('Şasi numarası okunuyor'); S.sasi = await elm.sasi(); }
+  S.volt = await elm.voltaj().catch(() => null); S.v = {};
+  for (const p of elm.olcumler()) { adim(PID[p][0] + ' okunuyor'); try { const v = await elm.oku(p); if (v !== null) S.v[p] = v; } catch (e) { if (e.kod === 'KOPTU') throw e; } }
+  S.rap = raporYap(); kaydet(S.rap, 'Tam kontrol');
+});
+const oku = () => gorev('oku', kodOku);
+function silSor() {
+  pencere(`<h2>Arıza kodları silinsin mi?</h2><p>Silmeden önce şimdiki kodlar Kayıtlar’a yazılır.</p><ul style="margin:0;padding-left:22px"><li>Motor kapalı, kontak açık olmalı.</li><li>Arıza anı bilgisi de silinir.</li><li>Arıza giderilmediyse kod geri gelir.</li></ul><button class="ana teh" data-a="sil">Kodları sil</button><button class="yan" data-a="kapat">Vazgeç</button>`);
+}
+const sil = () => gorev('sil', async elm => {
+  if (S.kod && (S.kod.length || (S.bek || []).length)) kaydet(raporYap(), 'Silmeden önce');
+  if (S.demo) S.sim.o.calisiyor = false;
+  const once = [...S.kod || []]; adim('Kodlar siliniyor'); await elm.sil(); await bekle(S.demo ? 300 : 2500); S.rap = null; await kodOku(elm);
+  if (S.demo) S.sim.o.calisiyor = true;
+  const geri = S.kod.filter(k => once.includes(k)); S.is = null;
+  mesaj(S.kod.length ? 'Bazı kodlar duruyor' : 'Kodlar silindi', S.kod.length ? (geri.length ? geri.join(', ') + ' hemen geri geldi. Bu arıza şu an devam ediyor, önce onarım gerekir.' : 'Yeni kod görüldü: ' + S.kod.join(', ')) : 'Beyni tekrar okudum, kayıtlı arıza yok. Biraz yol yaptıktan sonra bir daha oku.');
+});
+
+/* Aku testi: ATRV adaptorun kendi olcumudur, beyin mars sirasinda sussa da calisir */
+async function akuTest() {
+  if (S.is || S.hal !== 'bagli') return; const elm = S.elm; S.is = 'aku'; const a = S.aku = { asama: 'dinlen', iz: [], min: null, bas: null, son: null }; ciz();
+  try {
+    if (S.demo) S.sim.o.calisiyor = false;
+    else { let d = null; try { d = await elm.oku('0C'); } catch (e) { if (e.kod === 'KOPTU') throw e; } if (d > 0) { S.is = null; S.aku = null; ciz(); return mesaj('Motor çalışıyor', 'Motoru durdur, kontağı açık bırak ve testi yeniden başlat.'); } }
+    const olc = async () => { const v = await elm.voltaj().catch(e => { if (e.kod === 'KOPTU') throw e; return null; }); if (v) { a.iz.push([Date.now(), v]); akuYaz(v); } return v; };
+    const ilk = []; for (let k = 0; k < 8 && S.aku === a; k++) { const v = await olc(); if (v) ilk.push(v); await bekle(200); }
+    if (S.aku !== a) return; if (!ilk.length) throw new ObdError('ZAMAN'); a.bas = ilk.sort((x, y) => x - y)[ilk.length >> 1]; a.asama = 'mars'; ciz(); if (S.demo) setTimeout(() => { S.sim.o.mars = Date.now(); }, 1500);
+    const t0 = Date.now(); let dus = 0; a.min = a.bas;
+    while (Date.now() - t0 < 45000 && S.aku === a) { const v = await olc(); if (v) { if (v < a.min) a.min = v; if (v < a.bas - 0.7 && !dus) dus = Date.now(); if (v > a.bas + 0.5 && v > 12.9) { a.oldu = true; break; } if (dus && Date.now() - dus > 15000) break; } await bekle(20); }
+    if (S.aku !== a) return; if (!a.oldu && !dus) { a.asama = 'yok'; return; }
+    a.asama = 'sarj'; ciz(); const s = []; for (let k = 0; k < 15 && S.aku === a; k++) { const v = await olc(); if (v) s.push(v); await bekle(300); }
+    if (S.aku !== a || !s.length) return; a.son = s.sort((x, y) => x - y)[s.length >> 1]; a.dus = !!dus; a.asama = 'bitti';
+  } catch (e) { if (S.elm === elm) { S.aku = null; mesaj('Olmadı', hataMetni(e)); } }
+  finally { if (S.demo && S.sim) { S.sim.o.calisiyor = true; S.sim.o.mars = 0; } if (S.elm === elm) { S.is = null; ciz(); } }
+}
+function akuYaz(v) { const e = $('#akuV'); if (e) e.textContent = V(v); const c = $('#akuG'); if (c && S.aku) grafik(c, S.aku.iz, 7, 16); }
+function akuYorum(a) {
+  const r = [];
+  r.push(a.bas < 11.8 ? [3, 'Beklerken ' + V(a.bas), 'Akü boşalmış. Şarj edip testi yeniden yap.'] : a.bas < 12.3 ? [2, 'Beklerken ' + V(a.bas), 'Akü tam dolu değil.'] : [0, 'Beklerken ' + V(a.bas), 'Akü dolu sayılır.']);
+  if (!a.dus) r.push([1, 'Marş düşüşü yakalanamadı', 'Adaptör saniyede birkaç ölçüm alabiliyor, kısa marş arada kaçmış olabilir.']);
+  else r.push(a.min < 8.5 ? [3, 'Marşta en az ' + V(a.min), 'Çok düşüyor. Akü zayıf ya da kutup başı/şase teması kötü.'] : a.min < 9.6 ? [2, 'Marşta en az ' + V(a.min), 'Sınırda. Soğuk havada zorlanabilir.'] : [0, 'Marşta en az ' + V(a.min), 'Akü marşı rahat döndürüyor. Gerçek dip biraz daha aşağıda olabilir.']);
+  r.push(a.son < 13 ? [3, 'Çalışırken ' + V(a.son), a.oldu ? 'Şarj zayıf. Kayış ve dinamoya bak.' : 'Motor çalışmadı ya da dinamo şarj etmiyor.'] : a.son > 15.2 ? [3, 'Çalışırken ' + V(a.son), 'Fazla şarj. Dinamo regülatörüne baktır.'] : [0, 'Çalışırken ' + V(a.son), 'Dinamo şarj ediyor.']);
+  return r.map(x => ({ sev: x[0], bas: x[1], acik: x[2] }));
+}
+
+function kaydiBitir() {
+  const k = S.kay; S.kay = null; if (!k || k.satir.length < 5) return; const pid = [...new Set(k.satir.map(x => x[1]))], son = {}, sat = [];
+  let sn = -1; for (const [t, p, v] of k.satir) { const s = Math.floor((t - k.t) / 500); if (s !== sn && sn >= 0) sat.push([(sn / 2).toFixed(1).replace('.', ','), ...pid.map(q => son[q] === undefined ? '' : fmt(q, son[q]))].join(';')); sn = s; son[p] = v; }
+  const oz = pid.map(p => { const d = k.satir.filter(x => x[1] === p).map(x => x[2]); return [p, d.reduce((a, b) => Math.min(a, b)), d.reduce((a, b) => Math.max(a, b))]; });
+  kaydet({ t: k.t, demo: S.demo, yol: { sure: Math.round((Date.now() - k.t) / 1000), oz, csv: 'Süre (sn);' + pid.map(p => PID[p][0] + ' (' + PID[p][1] + ')').join(';') + '\n' + sat.slice(0, 3600).join('\n') } }, 'Yol kaydı');
+}
+function raporMetni(r) {
+  const s = ['206 TEŞHİS RAPORU', tarih(r.t) + (r.demo ? '  (DEMO, gerçek araç değil)' : ''), 'Peugeot 206+ 1.4 HDi' + (r.sasi ? '  Şasi: ' + r.sasi : ''), ''];
+  if (r.yol) { s.push('Yol kaydı, ' + r.yol.sure + ' sn (en az / en çok)'); r.yol.oz.forEach(([p, a, b]) => s.push('- ' + PID[p][0] + ': ' + fmt(p, a) + ' / ' + fmt(p, b) + ' ' + PID[p][1])); return s.join('\n'); }
+  const kk = (b, l) => { s.push(b + ': ' + (l === null ? 'beyin desteklemiyor' : l.length ? '' : 'yok')); (l || []).forEach(k => { const d = DTC.bul(k); s.push('- ' + k + ' ' + d.ad); if (d.bilinen) s.push('  Bakılacak: ' + d.kontrol.join('; ')); }); };
+  kk('Kayıtlı arızalar', r.kod); kk('Bekleyen arızalar', r.bek); s.push('', 'Değerlendirme'); r.bul.forEach(b => s.push('- ' + b.bas + '. ' + b.acik));
+  s.push('', 'Ölçümler', '- Akü/şarj: ' + V(r.volt)); Object.keys(r.v).forEach(p => PID[p] && s.push('- ' + PID[p][0] + ': ' + fmt(p, r.v[p]) + ' ' + PID[p][1])); return s.join('\n');
+}
+async function paylas(ad, metin) {
+  if (native) return yolla({ op: 'paylas', ad, metin });
+  try { const f = new File([metin], ad, { type: 'text/plain' }); if (navigator.canShare && navigator.canShare({ files: [f] })) return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([metin], { type: 'text/plain' })); a.download = ad; a.click();
+}
+
+/* ---- Ekranlar ---- */
+const IK = { durum: ['Durum', '<path d="M4 17a8.5 8.5 0 1 1 16 0M12 14l4-5"/><circle cx="12" cy="14" r="1.4"/>'], ariza: ['Arızalar', '<path d="M5 10h2l2-3h6v3h3v2h2v5h-2l-2 2H9l-2-3H5zM3 10v6M11 4h4"/>'], canli: ['Canlı', '<path d="M3 13h4l3-8 4 14 3-6h4"/>'], aku: ['Akü', '<path d="M3 8h18v11H3zM6 8V5h3v3M15 8V5h3v3M6.5 13h4M8.5 11v4M14 13h4"/>'], kayit: ['Kayıtlar', '<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/>'] };
+const isaret = ['✓', 'i', '!', '!'], bulHtml = l => l.map(b => `<div class="bul"><span class="im s${b.sev}" aria-hidden="true">${isaret[b.sev]}</span><div><h3>${esc(b.bas)}</h3><p class="soluk">${esc(b.acik)}</p></div></div>`).join('');
+const ACL = { 1: 'Acil değil', 2: 'Yakında bak', 3: 'Bekletme' }, donuyor = () => `<div class="kutu" role="status"><span class="don"></span><span id="adim">${esc(S.adim)}</span></div>`;
+const sir = l => [...l].sort((a, b) => DTC.bul(b).sev - DTC.bul(a).sev);
+function kodHtml(k) { const d = DTC.bul(k); return `<details><summary><span class="kod">${k}</span><span class="acl a${d.sev}">${d.bilinen ? ACL[d.sev] : 'Bilinmiyor'}</span><span class="t">${esc(d.ad)}</span></summary><div class="ic"><p>${esc(d.ne)}</p>${d.bilinen && d.ozel ? '<p class="soluk kck">Üreticiye özel kod. Anlam, aynı motorun kod listesinden alındı; beyin markasına göre değişebilir.</p>' : ''}${d.sebep.length ? `<div><h3>Olası sebepler</h3><ul>${d.sebep.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}<div><h3>Sırayla bak</h3><ol>${d.kontrol.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div></div></details>`; }
+function kadran() {
+  const n = (v, r) => { const a = (150 + v / 6000 * 240) * Math.PI / 180; return [150 + r * Math.cos(a), 150 + r * Math.sin(a)]; }; let c = '';
+  for (let i = 0; i <= 60; i += 2) { const b = i % 10 === 0, [x, y] = n(i * 100, 128), [q, w] = n(i * 100, b ? 111 : 119); c += `<line x1="${x}" y1="${y}" x2="${q}" y2="${w}" stroke="${i >= 48 ? '#e2372b' : '#1b2022'}" stroke-width="${b ? 4 : 2}"/>`; if (b) { const [e, f] = n(i * 100, 94); c += `<text x="${e}" y="${f + 8}" text-anchor="middle" font-size="23" font-weight="600">${i / 10}</text>`; } }
+  return `<svg class="kad" viewBox="0 0 300 268" role="img" aria-label="Motor devri göstergesi"><clipPath id="kc"><rect width="300" height="262"/></clipPath><g clip-path="url(#kc)"><circle cx="150" cy="150" r="143" fill="#33424a"/><circle cx="150" cy="150" r="138" fill="#f1eee3"/></g>${c}<g id="ibre" style="transform-origin:150px 150px;transition:transform .25s ease-out"><path d="M144 150 148 44h4l4 106z" fill="#e2372b"/></g><circle cx="150" cy="150" r="17" fill="#1b2022"/><text id="dvr" x="150" y="219" text-anchor="middle" font-size="34" font-weight="700">–</text><text x="150" y="241" text-anchor="middle" font-size="14">devir/dakika</text></svg>`;
+}
+const olcHtml = p => `<div class="ol"><span class="ad">${PID[p][0]}</span><span class="dg" data-p="${p}">–</span> <span class="br">${PID[p][1]}</span></div>`;
+const baglanHtml = () => `<div class="yigin">${S.hata ? `<div class="uy k" role="alert">${esc(S.hata)}</div>` : ''}<div class="kutu yigin"><h2>Arabaya bağlan</h2><ol style="margin:0;padding-left:22px" class="dizi"><li>Adaptör OBD soketinde takılı olsun, kontağı aç.</li><li>iPhone Ayarlar > Wi-Fi’dan adaptörün ağına gir. Adı genelde WiFi_OBDII gibidir.</li><li>Buraya dön ve Bağlan’a bas.</li></ol>${native ? '<button class="ana" data-a="baglan">Bağlan</button>' : '<div class="uy">Bu sayfa önizleme. Gerçek arabaya bağlanmak iPhone uygulamasında çalışır; burada demo arabayı deneyebilirsin.</div>'}<button class="${native ? 'yan' : 'ana'}" data-a="demo">Demo arabayla dene</button></div></div>`;
+const EKR = {
+  durum() {
+    const o = S.elm.olcumler(), g = ['05', '23', '0B', '0D'].filter(p => o.includes(p)).slice(0, 3); let h = '<div class="yigin">' + (o.includes('0C') ? kadran() : '') + `<div class="olc">${g.map(olcHtml).join('')}<div class="ol"><span class="ad">Akü / şarj</span><span class="dg" id="vlt">–</span></div></div>`;
+    h += S.is === 'muayene' ? donuyor() : `<button class="ana" data-a="muayene">Tam kontrol yap</button>`;
+    if (S.rap && S.is !== 'muayene') { const n = S.rap.kod.length + (S.rap.bek || []).filter(k => !S.rap.kod.includes(k)).length; h += `<div class="kutu"><h2 style="margin-bottom:14px">${n ? n + ' arıza kodu var' : 'Kayıtlı arıza yok'}</h2>${bulHtml(S.rap.bul)}</div><div class="iki">${n ? '<button class="yan" data-s="ariza">Arızaları gör</button>' : ''}<button class="yan" data-a="paylasSon">Raporu gönder</button></div>`; }
+    return h + `<button class="yan" data-a="kes">Bağlantıyı kes</button></div>`;
+  },
+  ariza() {
+    let h = '<div class="yigin">'; if (S.is === 'oku' || S.is === 'sil' || S.is === 'muayene') return h + donuyor() + '</div>';
+    if (!S.kod) return h + `<div class="kutu yigin"><h2>Arıza kodlarını oku</h2><p class="soluk">Motor beynindeki kayıtlı ve bekleyen kodlar okunur. Okumak hiçbir şeyi değiştirmez.</p><button class="ana" data-a="oku">Kodları oku</button></div></div>`;
+    if (S.haz && S.haz.lamba) h += '<div class="uy">Motor arıza lambası şu an yanıyor.</div>';
+    h += `<h2>${S.kod.length ? 'Kayıtlı arızalar' : 'Kayıtlı arıza yok'}</h2><div class="dizi">${sir(S.kod).map(kodHtml).join('')}</div>`;
+    const y = (S.bek || []).filter(k => !S.kod.includes(k)); if (y.length) h += `<div><h2>Bekleyen arızalar</h2><p class="soluk">Bir kez görülmüş, henüz kesinleşmemiş.</p></div><div class="dizi">${sir(y).map(kodHtml).join('')}</div>`;
+    if (S.don) h += `<div class="kutu"><h2>${S.don.kod} oluştuğu anda</h2><table style="margin-top:8px">${Object.keys(S.don.deger).map(p => `<tr><td class="soluk">${PID[p][0]}</td><td>${fmt(p, S.don.deger[p])} ${PID[p][1]}</td></tr>`).join('')}</table></div>`;
+    if (S.haz && S.haz.testler.length) h += `<div class="kutu"><h2>Beynin kendi testleri</h2><table style="margin-top:8px">${S.haz.testler.map(t => `<tr><td class="soluk">${t.ad}</td><td>${t.tamam ? 'Tamam' : 'Henüz bitmedi'}</td></tr>`).join('')}</table></div>`;
+    return h + `<div class="${S.kod.length || y.length ? 'iki' : ''}"><button class="yan" data-a="oku">Yeniden oku</button>${S.kod.length || y.length ? '<button class="yan teh" data-a="silSor">Kodları sil</button>' : ''}</div></div>`;
+  },
+  canli() {
+    const o = S.elm.olcumler(); if (S.is) return '<div class="yigin">' + donuyor() + '</div>';
+    return `<div class="yigin"><div><h2 id="gAd">${PID[S.sec][0]}</h2><p class="soluk kck">Grafiği değiştirmek için bir değere dokun.</p></div><canvas id="grf" role="img" aria-label="Seçili değerin grafiği"></canvas><button class="${S.kay ? 'ana' : 'yan'}" data-a="kayitAc">${S.kay ? 'Kaydı bitir' : 'Yol kaydı başlat'}</button>${S.kay ? '<p class="soluk kck">Kayıt sürüyor. Sürerken telefona bakma; durunca bitir.</p>' : ''}<div class="olc">${o.map(p => `<button class="ol" data-g="${p}" aria-pressed="${p === S.sec}"${p === S.sec ? ' style="box-shadow:inset 0 0 0 2px var(--amber)"' : ''}><span class="ad">${PID[p][0]}</span><span class="dg" data-p="${p}">–</span> <span class="br">${PID[p][1]}</span><span class="cb" style="display:block"><i data-c="${p}"></i></span></button>`).join('')}</div></div>`;
+  },
+  aku() {
+    const a = S.aku; if (!a) return `<div class="yigin"><div class="kutu yigin"><h2>Akü, marş ve şarj testi</h2><p class="soluk">Akü beklerken, marşta ve motor çalışırken ölçülür.</p><ol style="margin:0;padding-left:22px"><li>Araç boşta, el freni çekili olsun.</li><li>Motor kapalı, kontak açık olsun.</li><li>Uygulama “Marşa bas” deyince çalıştır.</li></ol><button class="ana" data-a="aku" ${S.is ? 'disabled' : ''}>Testi başlat</button></div><p class="soluk kck">Voltajı adaptör ölçer, 0,2–0,3 V yanılabilir. Şüphede multimetreyle doğrula.</p></div>`;
+    if (a.asama === 'bitti') return `<div class="yigin"><div class="kutu">${bulHtml(akuYorum(a))}</div><canvas id="akuG" role="img" aria-label="Voltaj grafiği"></canvas><button class="ana" data-a="aku">Tekrar yap</button></div>`;
+    if (a.asama === 'yok') return `<div class="yigin"><div class="uy">Marş algılanmadı. Kontağı açık bırakıp testi yeniden başlat.</div><button class="ana" data-a="aku">Tekrar yap</button></div>`;
+    return `<div class="yigin"><div class="kutu yigin" style="text-align:center"><h2 role="status">${{ dinlen: 'Bekle, akü ölçülüyor', mars: 'Şimdi marşa bas', sarj: 'Motor çalışsın, şarj ölçülüyor' }[a.asama]}</h2><p id="akuV" style="font-size:46px;font-weight:700;font-variant-numeric:tabular-nums">–</p></div><canvas id="akuG"></canvas><button class="yan" data-a="akuDur">Testi durdur</button></div>`;
+  },
+  kayit() {
+    if (!kayitlar.length) return '<div class="kutu yigin"><h2>Henüz kayıt yok</h2><p class="soluk">Tam kontrol, silme öncesi kodlar ve yol kayıtları burada birikir. İnternet gerekmez, telefonunda kalır.</p></div>';
+    return `<div class="dizi">${kayitlar.map((r, i) => `<button class="kutu" data-k="${i}"><h3>${esc(r.ad)}${r.demo ? ' (demo)' : ''}</h3><p class="soluk">${tarih(r.t)}, ${r.yol ? r.yol.sure + ' sn' : r.kod.length ? esc(r.kod.join(', ')) : 'kayıtlı arıza yok'}</p></button>`).join('')}</div>`;
+  }
+};
+function ciz() {
+  const m = $('#m'), y = m.scrollTop, ayni = m.dataset.s === S.sek; m.dataset.s = S.sek;
+  m.innerHTML = S.sek === 'kayit' ? EKR.kayit() : S.hal === 'baglaniyor' ? `<div class="yigin">${donuyor()}<button class="yan" data-a="kes">Vazgeç</button></div>` : S.hal === 'bagli' ? EKR[S.sek]() : baglanHtml();
+  m.scrollTop = ayni ? y : 0; const n = S.kod ? new Set([...S.kod, ...S.bek || []]).size : 0;
+  $('#n').innerHTML = Object.keys(IK).map(k => `<button data-s="${k}"${k === S.sek ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${IK[k][1]}</svg>${IK[k][0]}${k === 'ariza' && n ? `<span class="say" aria-label="${n} kod">${n}</span>` : ''}</button>`).join('');
+  ustYaz(); guncelle(); if (S.aku && $('#akuG')) grafik($('#akuG'), S.aku.iz, 7, 16);
+}
+function guncelle() {
+  document.querySelectorAll('[data-p]').forEach(e => { e.textContent = fmt(e.dataset.p, S.v[e.dataset.p]); });
+  document.querySelectorAll('[data-c]').forEach(e => { const p = PID[e.dataset.c], v = S.v[e.dataset.c]; e.style.transform = `scaleX(${v === undefined ? 0 : Math.max(0, Math.min(1, (v - p[4]) / (p[5] - p[4])))})`; });
+  const i = $('#ibre'); if (i) { const d = S.v['0C'] || 0; i.style.transform = `rotate(${-120 + Math.min(6000, d) / 6000 * 240}deg)`; $('#dvr').textContent = fmt('0C', S.v['0C']); }
+  if ($('#vlt')) $('#vlt').textContent = V(S.volt); const c = $('#grf'); if (c) grafik(c, S.gec[S.sec] || []);
+}
+function grafik(c, iz, alt, ust) {
+  const k = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight; if (!W) return; if (c.width !== W * k) { c.width = W * k; c.height = H * k; } const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H); x.font = '12px -apple-system,system-ui,sans-serif';
+  if (iz.length < 2) { x.fillStyle = '#a3b2b5'; x.fillText('Veri bekleniyor', 14, 24); return; }
+  if (alt === undefined) { const son = iz[iz.length - 1][0]; iz = iz.filter(p => p[0] > son - 60000); const d = iz.map(p => p[1]); alt = Math.min(...d); ust = Math.max(...d); const b = Math.max((ust - alt) * .12, Math.abs(ust) * .02, .5); alt -= b; ust += b; }
+  const t0 = iz[0][0], t1 = iz[iz.length - 1][0], X = t => 50 + (t - t0) / Math.max(1, t1 - t0) * (W - 62), Y = v => 12 + (1 - (v - alt) / (ust - alt)) * (H - 36);
+  x.strokeStyle = '#33424a'; x.fillStyle = '#a3b2b5'; x.lineWidth = 1; for (let i = 0; i < 4; i++) { const v = alt + (ust - alt) * i / 3, y = Y(v); x.beginPath(); x.moveTo(50, y); x.lineTo(W - 12, y); x.stroke(); x.fillText(Math.abs(ust - alt) < 12 ? v.toFixed(1).replace('.', ',') : Math.round(v), 8, y + 4); }
+  x.textAlign = 'right'; x.fillText('son ' + Math.round((t1 - t0) / 1000) + ' sn', W - 12, H - 7); x.textAlign = 'left'; x.strokeStyle = '#ffb43a'; x.lineWidth = 2.2; x.lineJoin = 'round'; x.beginPath(); iz.forEach((p, i) => i ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1]))); x.stroke();
+}
+function pencere(h) { $('#di').innerHTML = h; if (!$('#d').open) $('#d').showModal(); $('#d').scrollTop = 0; }
+const mesaj = (b, t) => pencere(`<h2>${esc(b)}</h2><p>${esc(t)}</p><button class="ana" data-a="kapat">Tamam</button>`);
+function ayarAc() {
+  const kilit = S.hal !== 'yok' ? 'disabled' : '';
+  pencere(`<h2>Ayarlar</h2>${kilit ? '<p class="soluk">Değiştirmek için önce bağlantıyı kes.</p>' : ''}<div class="iki"><label>Adaptör adresi<input id="aH" value="${esc(ayar.host)}" inputmode="decimal" ${kilit}></label><label>Port<input id="aP" value="${esc(ayar.port)}" inputmode="numeric" ${kilit}></label></div><label>Protokol<select id="aR" ${kilit}>${[['oto', 'Otomatik (önce 206+)'], ['5', 'KWP hızlı başlatma'], ['4', 'KWP yavaş başlatma'], ['3', 'ISO 9141'], ['6', 'CAN 500k']].map(x => `<option value="${x[0]}"${ayar.protokol === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></label>${kilit ? '' : '<button class="ana" data-a="ayarKaydet">Kaydet</button>'}${S.hal === 'bagli' ? '<button class="yan" data-a="uzman">Uzman ekranı</button>' : ''}<button class="yan" data-a="logGonder" ${gunluk.length ? '' : 'disabled'}>Haberleşme kaydını gönder</button><button class="yan" data-a="kapat">Kapat</button>`);
+}
+const E = {
+  baglan: () => baglan(false), demo: () => baglan(true), kes: () => kopar(), muayene, oku, silSor, sil() { $('#d').close(); sil(); }, kapat: () => $('#d').close(), aku: () => { S.aku = null; akuTest(); }, akuDur() { S.aku = null; },
+  paylasSon: () => paylas('206_rapor.txt', raporMetni(S.rap)), logGonder: () => paylas('206_haberlesme.txt', gunluk.join('\n')),
+  kayitAc() { if (S.kay) { kaydiBitir(); ciz(); mesaj('Kayıt bitti', 'Kayıtlar bölümünde bulabilirsin.'); } else { S.kay = { t: Date.now(), satir: [] }; ciz(); } },
+  ayarKaydet() { const h = $('#aH').value.trim().replace(/,/g, '.'), p = +$('#aP').value; if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || !(p > 0 && p < 65536)) return mesaj('Adres hatalı', 'Örnek: 192.168.0.10 ve port 35000'); Object.assign(ayar, { host: h, port: p, protokol: $('#aR').value }); depo.koy('ayar', ayar); $('#d').close(); },
+  uzman() { pencere(`<h2>Uzman ekranı</h2><p class="soluk">Ham komut gönderir. Yalnız okuma komutları açıktır.</p><label>Komut<input id="uK" autocapitalize="characters" autocomplete="off" autocorrect="off" placeholder="0100 veya ATRV"></label><button class="ana" data-a="uzGonder">Gönder</button><pre id="uC">Cevap burada görünür</pre><button class="yan" data-a="kapat">Kapat</button>`); },
+  async uzGonder() { const c = $('#uK').value.trim().toUpperCase(), y = t => { const e = $('#uC'); if (e) e.textContent = t; }; if (!c || !S.elm) return; if (!guvenliMi(c)) return y(c.startsWith('04') || c.startsWith('14') ? 'Silme buradan yapılmaz. Arızalar bölümünü kullan.' : 'Bu komut kapalı; beyne yazabilir veya ayar bozabilir.'); y('Bekleniyor'); try { y('> ' + c + '\n' + (await S.elm.komut(c, 8000)).replace(/[\r\n]+/g, '\n').trim()); } catch (e) { y(hataMetni(e)); } },
+  kSil(b) { kayitlar.splice(+b.dataset.i, 1); depo.koy('kayit', kayitlar); $('#d').close(); ciz(); }, kGonder(b) { const r = kayitlar[+b.dataset.i]; paylas('206_' + new Date(r.t).toISOString().slice(0, 10) + (r.yol ? '_yol.csv' : '_rapor.txt'), r.yol ? '\ufeff' + r.yol.csv : raporMetni(r)); }
+};
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+  if (b.id === 'ayarBtn') ayarAc(); else if (d.s) { S.sek = d.s; ciz(); } else if (d.g) { S.sec = d.g; ciz(); } else if (d.k) pencere(`<h2>${esc(kayitlar[d.k].ad)}</h2><pre style="max-height:50dvh">${esc(raporMetni(kayitlar[d.k]))}</pre><button class="ana" data-a="kGonder" data-i="${d.k}">Gönder</button><button class="yan" data-a="kSil" data-i="${d.k}">Kaydı sil</button><button class="yan" data-a="kapat">Kapat</button>`); else if (d.a) E[d.a](b);
+});
+window.__test = S; ciz();
+})();
+</script>
+</body></html>

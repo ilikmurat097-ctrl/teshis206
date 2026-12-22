@@ -1,0 +1,19 @@
+name: iPhone uygulamasi
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  derle:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: node test/test.js && node build.js
+      - run: brew install xcodegen && xcodegen generate
+      - run: >
+          xcodebuild -project Teshis206.xcodeproj -scheme Teshis206 -configuration Release
+          -sdk iphoneos -destination generic/platform=iOS -derivedDataPath cikti
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - run: mkdir Payload && cp -R cikti/Build/Products/Release-iphoneos/Teshis206.app Payload/ && zip -qry Teshis206.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: Teshis206, path: Teshis206.ipa, if-no-files-found: error }
