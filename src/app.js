@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const { Elm, ObdError, ACIKLA, PID, bulgular, guvenliMi, surHataMetni, silindirKod, enjektorYorum, kizdirmaAnaliz } = OBD, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const { Elm, ObdError, ACIKLA, PID, bulgular, dolum, durumYaz, guvenliMi, surHataMetni, silindirKod, enjektorYorum, kizdirmaAnaliz } = OBD, $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const depo = { al(k, v) { try { const x = localStorage.getItem('t206_' + k); return x ? JSON.parse(x) : v; } catch (_) { return v; } }, koy(k, v) { try { localStorage.setItem('t206_' + k, JSON.stringify(v)); } catch (_) {} } };
 const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.obd, yolla = o => native && native.postMessage(o);
 
@@ -94,7 +94,7 @@ async function kizTest() {
     while (Date.now() - t0 < bek && S.kiz === k) { const v = await olc(); if (v && Date.now() - t0 > bek - 4000) on.push(v); const e = $('#kizK'); if (e) e.textContent = Math.max(0, Math.ceil((bek - Date.now() + t0) / 1000)) + ' sn'; await bekle(150); }
     if (S.kiz !== k) return; if (!on.length) throw new ObdError('ZAMAN'); k.bas = on.sort((a, b) => a - b)[on.length >> 1]; k.asama = 'ac'; ciz(); if (S.demo) S.sim.o.kiz = Date.now() + 1500;
     const t1 = Date.now(), sur = S.demo ? 12000 : 30000;
-    while (Date.now() - t1 < sur && S.kiz === k) { const v = await olc(); if (v) { k.iz.push([Date.now(), v]); const g = $('#kizG'); if (g) grafik(g, k.iz, Math.floor(k.bas - 2), Math.ceil(k.bas + 1)); } const e = $('#kizK'); if (e) e.textContent = Math.max(0, Math.ceil((sur - Date.now() + t1) / 1000)) + ' sn'; await bekle(40); }
+    while (Date.now() - t1 < sur && S.kiz === k) { const v = await olc(); if (v) { k.iz.push([Date.now(), v]); const g = $('#kizG'); if (g) grafik(g, k.iz, Math.floor(k.bas) - 2, Math.floor(k.bas) + 1); } const e = $('#kizK'); if (e) e.textContent = Math.max(0, Math.ceil((sur - Date.now() + t1) / 1000)) + ' sn'; await bekle(40); }
     if (S.kiz !== k) return; k.asama = 'sor'; ciz();
     /* Beyin cevap veriyorsa kontak gercekten aciktir; voltajdan tahmin edilmez. */
     k.kontak = await elm.obdDon().then(() => true, e => { if (e.kod === 'KOPTU') throw e; return false; });
@@ -188,7 +188,7 @@ function raporMetni(r) {
     s.push('- Karşılaştırma: ' + r.enj.kanit.map(k => k.ad + ' ' + k.obd + '/' + k.psa).join(', '), '- Ham: ' + Object.keys(r.enj.ham).map(k => k + '=' + r.enj.ham[k]).join(' '));
   }
   if (r.kiz && r.kiz.y) s.push('', 'Kızdırma testi', '- ' + r.kiz.y[1] + '. ' + r.kiz.y[2]);
-  s.push('', 'Ölçümler', '- Akü/şarj: ' + V(r.volt)); Object.keys(r.v).forEach(p => PID[p] && s.push('- ' + PID[p][0] + ': ' + fmt(p, r.v[p]) + ' ' + PID[p][1])); return s.join('\n');
+  s.push('', 'Ölçümler', '- Akü/şarj: ' + V(r.volt)); Object.keys(r.v).forEach(p => { if (!PID[p]) return; const y = durumYaz(p, r.v, r.volt); s.push('- ' + PID[p][0] + ': ' + fmt(p, r.v[p]) + ' ' + PID[p][1] + (y ? ' (' + y[1] + ')' : '')); }); const dm = dolum(r.v); if (dm) s.push('- Silindir dolumu (hesap): ' + Math.round(dm.oran) + ' %, ' + Math.round(dm.mg) + ' mg/strok (' + durumYaz('DOLUM', r.v)[1] + ')'); return s.join('\n');
 }
 async function paylas(ad, metin) {
   if (native) return yolla({ op: 'paylas', ad, metin });
@@ -207,11 +207,11 @@ function kadran() {
   for (let i = 0; i <= 60; i += 2) { const b = i % 10 === 0, [x, y] = n(i * 100, 128), [q, w] = n(i * 100, b ? 111 : 119); c += `<line x1="${x}" y1="${y}" x2="${q}" y2="${w}" stroke="${i >= 48 ? '#e2372b' : '#1b2022'}" stroke-width="${b ? 4 : 2}"/>`; if (b) { const [e, f] = n(i * 100, 94); c += `<text x="${e}" y="${f + 8}" text-anchor="middle" font-size="23" font-weight="600">${i / 10}</text>`; } }
   return `<svg class="kad" viewBox="0 0 300 268" role="img" aria-label="Motor devri göstergesi"><clipPath id="kc"><rect width="300" height="262"/></clipPath><g clip-path="url(#kc)"><circle cx="150" cy="150" r="143" fill="#33424a"/><circle cx="150" cy="150" r="138" fill="#f1eee3"/></g>${c}<g id="ibre" style="transform-origin:150px 150px;transition:transform .25s ease-out"><path d="M144 150 148 44h4l4 106z" fill="#e2372b"/></g><circle cx="150" cy="150" r="17" fill="#1b2022"/><text id="dvr" x="150" y="219" text-anchor="middle" font-size="34" font-weight="700">–</text><text x="150" y="241" text-anchor="middle" font-size="14">devir/dakika</text></svg>`;
 }
-const olcHtml = p => `<div class="ol"><span class="ad">${PID[p][0]}</span><span class="dg" data-p="${p}">–</span> <span class="br">${PID[p][1]}</span></div>`;
+const olcHtml = p => `<div class="ol"><span class="ad">${PID[p][0]}</span><span class="dg" data-p="${p}">–</span> <span class="br">${PID[p][1]}</span><span class="dy" data-d="${p}"></span></div>`;
 const baglanHtml = () => `<div class="yigin">${S.hata ? `<div class="uy k" role="alert">${esc(S.hata)}</div>` : ''}<div class="kutu yigin"><h2>Arabaya bağlan</h2><ol style="margin:0;padding-left:22px" class="dizi"><li>Adaptör OBD soketinde takılı olsun, kontağı aç.</li><li>iPhone Ayarlar > Wi-Fi’dan adaptörün ağına gir. Adı genelde WiFi_OBDII gibidir.</li><li>Buraya dön ve Bağlan’a bas.</li></ol>${native ? '<button class="ana" data-a="baglan">Bağlan</button>' : '<div class="uy">Bu sayfa önizleme. Gerçek arabaya bağlanmak iPhone uygulamasında çalışır; burada demo arabayı deneyebilirsin.</div>'}<button class="${native ? 'yan' : 'ana'}" data-a="demo">Demo arabayla dene</button></div></div>`;
 const EKR = {
   durum() {
-    const o = S.elm.olcumler(), g = ['05', '23', '0B', '0D'].filter(p => o.includes(p)).slice(0, 3); let h = '<div class="yigin">' + (o.includes('0C') ? kadran() : '') + `<div class="olc">${g.map(olcHtml).join('')}<div class="ol"><span class="ad">Akü / şarj</span><span class="dg" id="vlt">–</span></div></div>`;
+    const o = S.elm.olcumler(), g = ['05', '23', '0B', '0D'].filter(p => o.includes(p)).slice(0, 3); let h = '<div class="yigin">' + (o.includes('0C') ? kadran() : '') + `<div class="olc">${g.map(olcHtml).join('')}<div class="ol"><span class="ad">Akü / şarj</span><span class="dg" id="vlt">–</span><span class="dy" data-d="V"></span></div></div>`;
     h += S.is === 'muayene' ? donuyor() : `<button class="ana" data-a="muayene">Tam kontrol yap</button>`;
     if (S.rap && S.is !== 'muayene') { const n = S.rap.kod.length + (S.rap.bek || []).filter(k => !S.rap.kod.includes(k)).length; h += `<div class="kutu"><h2 style="margin-bottom:14px">${n ? n + ' arıza kodu var' : 'Kayıtlı arıza yok'}</h2>${bulHtml(S.rap.bul)}</div><div class="iki">${n ? '<button class="yan" data-s="ariza">Arızaları gör</button>' : ''}<button class="yan" data-a="paylasSon">Raporu gönder</button></div>`; }
     return h + `<button class="yan" data-a="kes">Bağlantıyı kes</button></div>`;
@@ -228,7 +228,7 @@ const EKR = {
   },
   canli() {
     const o = S.elm.olcumler(); if (S.is) return '<div class="yigin">' + donuyor() + '</div>';
-    return `<div class="yigin"><div><h2 id="gAd">${PID[S.sec][0]}</h2><p class="soluk kck">Grafiği değiştirmek için bir değere dokun.</p></div><canvas id="grf" role="img" aria-label="Seçili değerin grafiği"></canvas><button class="${S.kay ? 'ana' : 'yan'}" data-a="kayitAc">${S.kay ? 'Kaydı bitir' : 'Yol kaydı başlat'}</button>${S.kay ? '<p class="soluk kck">Kayıt sürüyor. Sürerken telefona bakma; durunca bitir.</p>' : ''}<div class="olc">${o.map(p => `<button class="ol" data-g="${p}" aria-pressed="${p === S.sec}"${p === S.sec ? ' style="box-shadow:inset 0 0 0 2px var(--amber)"' : ''}><span class="ad">${PID[p][0]}</span><span class="dg" data-p="${p}">–</span> <span class="br">${PID[p][1]}</span><span class="cb" style="display:block"><i data-c="${p}"></i></span></button>`).join('')}</div></div>`;
+    return `<div class="yigin"><div><h2 id="gAd">${PID[S.sec][0]}</h2><p class="soluk kck">Grafiği değiştirmek için bir değere dokun.</p><p class="kck" id="enaz"></p></div><canvas id="grf" role="img" aria-label="Seçili değerin grafiği"></canvas><button class="${S.kay ? 'ana' : 'yan'}" data-a="kayitAc">${S.kay ? 'Kaydı bitir' : 'Yol kaydı başlat'}</button>${S.kay ? '<p class="soluk kck">Kayıt sürüyor. Sürerken telefona bakma; durunca bitir.</p>' : ''}<div class="olc">${o.map(p => `<button class="ol" data-g="${p}" aria-pressed="${p === S.sec}"${p === S.sec ? ' style="box-shadow:inset 0 0 0 2px var(--amber)"' : ''}><span class="ad">${PID[p][0]}</span><span class="dg" data-p="${p}">–</span> <span class="br">${PID[p][1]}</span><span class="cb" style="display:block"><i data-c="${p}"></i></span><span class="dy" data-d="${p}"></span></button>`).join('')}<div class="ol"><span class="ad">Akü / şarj</span><span class="dg" id="vlt">–</span><span class="dy" data-d="V"></span></div>${['0C', '10', '0B', '0F'].every(p => o.includes(p)) ? '<div class="ol"><span class="ad">Silindir dolumu (hesap)</span><span class="dg" id="dlm">–</span> <span class="br" id="dlmg">%</span><span class="dy" data-d="DOLUM"></span></div>' : ''}</div><p class="soluk kck">Dolum: silindire giren temiz havanın, girebilecek en çok havaya oranı. EGR açılınca düşer. Motor ısındıktan sonra rölantide hiç düşmüyorsa EGR açılmıyor olabilir.</p></div>`;
   },
   silindir() {
     if (S.is && S.is !== 'kiz') return '<div class="yigin">' + donuyor() + (S.is === 'tara' ? '<button class="yan" data-a="taraDur">Taramayı durdur</button>' : '') + '</div>'; const k = S.kiz, e = S.enj;
@@ -257,7 +257,7 @@ function ciz() {
   m.innerHTML = S.sek === 'kayit' ? EKR.kayit() : S.hal === 'baglaniyor' ? `<div class="yigin">${donuyor()}<button class="yan" data-a="kes">Vazgeç</button></div>` : S.hal === 'bagli' ? EKR[S.sek]() : baglanHtml();
   m.scrollTop = ayni ? y : 0; const n = S.kod ? new Set([...S.kod, ...S.bek || []]).size : 0;
   $('#n').innerHTML = Object.keys(IK).map(k => `<button data-s="${k}"${k === S.sek ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${IK[k][1]}</svg>${IK[k][0]}${k === 'ariza' && n ? `<span class="say" aria-label="${n} kod">${n}</span>` : ''}</button>`).join('');
-  ustYaz(); guncelle(); enjYaz(); if (S.kiz && $('#kizG') && S.kiz.bas) grafik($('#kizG'), S.kiz.iz, Math.floor(S.kiz.bas - 2), Math.ceil(S.kiz.bas + 1)); if (S.aku && $('#akuG')) grafik($('#akuG'), S.aku.iz, 7, 16);
+  ustYaz(); guncelle(); enjYaz(); if (S.kiz && $('#kizG') && S.kiz.bas) grafik($('#kizG'), S.kiz.iz, Math.floor(S.kiz.bas) - 2, Math.floor(S.kiz.bas) + 1); if (S.aku && $('#akuG')) grafik($('#akuG'), S.aku.iz, 7, 16);
 }
 function enjYaz() {
   const e = S.enj, r = enjSonuc(), y = (i, t) => { const n = $('#' + i); if (n && n.textContent !== t) n.textContent = t; }; if (!r || !e.x || !$('#enN')) return; const x = e.x;
@@ -271,6 +271,9 @@ function guncelle() {
   document.querySelectorAll('[data-p]').forEach(e => { e.textContent = fmt(e.dataset.p, S.v[e.dataset.p]); });
   document.querySelectorAll('[data-c]').forEach(e => { const p = PID[e.dataset.c], v = S.v[e.dataset.c]; e.style.transform = `scaleX(${v === undefined ? 0 : Math.max(0, Math.min(1, (v - p[4]) / (p[5] - p[4])))})`; });
   const i = $('#ibre'); if (i) { const d = S.v['0C'] || 0; i.style.transform = `rotate(${-120 + Math.min(6000, d) / 6000 * 240}deg)`; $('#dvr').textContent = fmt('0C', S.v['0C']); }
+  document.querySelectorAll('[data-d]').forEach(e => { const y = durumYaz(e.dataset.d, S.v, S.volt), m = y ? y[1] : ''; if (e.textContent !== m) e.textContent = m; e.className = 'dy' + (y ? ' d' + y[0] : ''); });
+  const dl = $('#dlm'); if (dl) { const d = dolum(S.v); dl.textContent = d ? Math.round(d.oran) : '–'; $('#dlmg').textContent = d ? '%, ' + Math.round(d.mg) + ' mg' : '%'; }
+  const ez = $('#enaz'), gz = S.gec[S.sec]; if (ez && gz && gz.length > 1) { const d = gz.map(x => x[1]); ez.textContent = 'En az ' + fmt(S.sec, Math.min(...d)) + ', en çok ' + fmt(S.sec, Math.max(...d)) + ' ' + PID[S.sec][1]; }
   if ($('#vlt')) $('#vlt').textContent = V(S.volt); const c = $('#grf'); if (c) grafik(c, S.gec[S.sec] || []);
 }
 function grafik(c, iz, alt, ust) {

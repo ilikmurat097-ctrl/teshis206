@@ -14,8 +14,8 @@ targets:
       path: Uretilen/Info.plist
       properties:
         CFBundleDisplayName: 206 Teşhis
-        CFBundleShortVersionString: "1.2"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "1.3"
+        CFBundleVersion: "4"
         CFBundleDevelopmentRegion: tr
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}

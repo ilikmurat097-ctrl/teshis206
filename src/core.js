@@ -356,6 +356,32 @@ function guvenliMi(c) {
   return /^([0-9A-F]{2})+[0-9A-F]?$/.test(c) && ['01', '02', '03', '05', '06', '07', '09', '12', '13', '17', '18', '19', '1A', '21', '22', '3E'].includes(c.slice(0, 2));
 }
 
+/* Silindire giren havanin, o basinc ve sicaklikta girebilecek en cok havaya orani (hacimsel dolum).
+   1398 cc, 4 silindir: strok basina 349,5 cc. Egzoz gazi (EGR) girince taze hava azalir, oran duser. */
+function dolum(v) {
+  const n = v['0C'], q = v['10'], p = v['0B'], t = v['0F']; if (!(n > 600 && n < 1100) || v['0D'] > 0 || !(q > 0) || !(p > 50) || t === undefined || t < -35) return null;
+  const mg = q * 1000 / (n / 30), tam = p * 1000 * 349.5e-6 / (287 * (t + 273)) * 1e6; return { mg, oran: mg / tam * 100 };
+}
+/* Tek bir degerin altina yazilacak kisa durum: [0 iyi / 1 bilgi / 2 dikkat / 3 acil, metin]. Olcu yoksa null. */
+function durumYaz(p, v, volt) {
+  const x = v[p], n = v['0C'], acik = n > 300, rol = n > 600 && n < 1100 && !v['0D'], su = v['05'];
+  if (p === 'V') return volt === null || volt === undefined || n === undefined ? null : !acik ? volt < 11.8 ? [2, 'Akü çok düşük'] : volt < 12.3 ? [1, 'Akü biraz düşük'] : [0, 'Akü iyi'] : volt < 13 ? [2, 'Şarj zayıf'] : volt > 15.2 ? [3, 'Şarj fazla'] : [0, 'Şarj normal'];
+  if (p === 'DOLUM') {
+    const d = dolum(v); if (!d || !rol) return [1, acik ? 'Rölantide değerlendirilir' : 'Motor duruyor'];
+    if (d.oran > 115) return [2, 'Hava ölçer fazla okuyor olabilir']; if (d.oran < 25) return [2, 'Çok az hava: hava ölçer ya da EGR'];
+    return d.oran >= 68 ? [1, su < 60 ? 'EGR kapalı görünüyor, soğukta olağan' : 'EGR kapalı görünüyor'] : d.oran < 58 ? [1, 'EGR açık görünüyor'] : [1, 'EGR az açık olabilir'];
+  }
+  if (x === undefined) return null;
+  switch (p) {
+    case '05': return x <= -39 ? [2, 'Sensör okunmuyor'] : x >= 110 ? [3, 'Çok sıcak'] : x >= 105 ? [2, 'Yüksek'] : x >= 78 ? [0, 'Çalışma sıcaklığı'] : acik ? [1, x < 50 ? 'Motor soğuk, ısınıyor' : 'Isınıyor'] : [1, 'Motor duruyor'];
+    case '0C': return !acik ? [1, 'Motor duruyor'] : v['0D'] ? null : x < 650 ? [2, 'Rölanti düşük'] : x <= 950 ? [0, 'Rölanti normal'] : null;
+    case '23': return !acik ? [1, 'Motor duruyor'] : !rol ? null : x < 150 ? [2, 'Rölantide düşük'] : x <= 380 ? [0, 'Rölantide normal'] : [1, 'Rölantide yüksekçe'];
+    case '0B': return !acik ? [1, 'Dış hava basıncı'] : rol ? x < 60 ? [2, 'Beklenenden düşük'] : x <= 115 ? [0, 'Rölantide normal'] : [2, 'Rölantide yüksek'] : x > 115 ? [0, 'Turbo basıyor'] : null;
+    case '0F': return x <= -39 ? [2, 'Sensör okunmuyor'] : x > 75 ? [2, 'Yüksek'] : [0, 'Makul'];
+    case '10': return !acik ? x > 3 ? [2, 'Motor dururken yüksek'] : [1, 'Motor duruyor'] : x < 1 ? [2, 'Hava ölçer okumuyor olabilir'] : null;
+    case '21': return x === 0 ? [0, 'Lambayla yol yapılmamış'] : [2, 'Lamba yanarken gidilmiş'];
+  } return null;
+}
 /* Olculen degerlerden bulgu cikarir. sev: 0 iyi, 1 bilgi, 2 dikkat, 3 acil */
 function bulgular({ kodlar = [], bekleyen = [], v = {}, volt = null, DTC }) {
   const r = [], ekle = (sev, bas, acik) => r.push({ sev, bas, acik }), devir = v['0C'], acik = devir > 300, su = v['05'];
@@ -393,6 +419,6 @@ function bulgular({ kodlar = [], bekleyen = [], v = {}, volt = null, DTC }) {
   }
   return r.sort((a, b) => b.sev - a.sev);
 }
-const X = { Elm, ObdError, ACIKLA, PID, mesajlar, dtcCoz, dtcListe, pidCoz, hazirlik, guvenliMi, bulgular, PSA, psaKarsilastir, surHataMetni, silindirKod, enjektorYorum, kizdirmaAnaliz };
+const X = { Elm, ObdError, ACIKLA, PID, mesajlar, dtcCoz, dtcListe, pidCoz, hazirlik, guvenliMi, bulgular, dolum, durumYaz, PSA, psaKarsilastir, surHataMetni, silindirKod, enjektorYorum, kizdirmaAnaliz };
 if (typeof module !== 'undefined') module.exports = X; g.OBD = X;
 })(typeof window !== 'undefined' ? window : globalThis);

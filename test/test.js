@@ -52,6 +52,10 @@ const at = async (p, k) => { try { await p; } catch (e) { return A.equal(e.kod, 
   const tr = await e.tara(); A.equal(tr.adres, 0x10); A.deepEqual(tr.bul.map(x => x.soru), ['2132', '21F0']); A.equal(tr.bul[0].cevap, '61321A1F00AA'); A.equal(tr.bul[1].ikinci, '61F00102030405060708090A'); A(tr.obd['0C'] > 700); A.equal((await e.kodlar()).length, 3);
   // tarama yalniz okuma komutu gondermeli
   { const g = []; [e, s] = kur({ psaYol: 'gercek', rolanti: true }); e.log = (y, c) => y === '>' && g.push(c); await e.baglan({}); await e.tara(); A(g.every(c => c === '(kes)' || /^AT/.test(c) || /^(01|21|1A)/.test(c)), g.find(c => !/^(AT|01|21|1A)/.test(c))); }
+  // 22 Aralik ekran goruntusundeki gercek degerler
+  const gv = { '04': 60, '05': 29, '0B': 91, '0C': 784, '0D': 0, '0F': 15, '10': 8.1, '21': 0, '23': 258 }, dy = (p, x, V) => O.durumYaz(p, Object.assign({}, gv, x), V), dm = O.dolum(gv);
+  A(Math.abs(dm.mg - 310) < 1 && Math.abs(dm.oran - 80.6) < 1, JSON.stringify(dm)); A.equal(dy('V', {}, 14.8)[0], 0); A.equal(dy('V', {}, 15.5)[0], 3); A.equal(dy('05')[0], 1); A.equal(dy('05', { '05': 88 })[0], 0); A.equal(dy('23')[0], 0); A.equal(dy('23', { '23': 90 })[0], 2);
+  A(/soğukta olağan/.test(dy('DOLUM')[1])); A.equal(dy('DOLUM', { '05': 88 })[1], 'EGR kapalı görünüyor'); A.equal(dy('DOLUM', { '10': 5 })[1], 'EGR açık görünüyor'); A.equal(O.dolum({ '0C': 0 }), null); A.equal(dy('04'), null); A.equal(dy('0B', { '0C': 2500, '0B': 160 })[1], 'Turbo basıyor');
   // kizdirma egrileri
   const eg = f => Array.from({ length: 150 }, (_, i) => [i * 200, Math.round((f(i / 5) + (i % 3 - 1) * .03) * 10) / 10]), kz = f => O.kizdirmaAnaliz(eg(f), 12.6).tip;
   A.equal(kz(t => t < 2 ? 12.6 : t < 8 ? 11.5 : 12.2), 'akim'); A.equal(kz(t => t < 2 ? 12.6 : 12.2), 'yok'); A.equal(kz(() => 12.6), 'kontak'); A.equal(kz(t => t < 2 ? 12.6 : t < 3 ? 9.5 : 12.3), 'mars'); A.equal(kz(t => t < 2 ? 12.6 : t < 4 ? 11.8 : 14.2), 'calisti'); A(D.bul('P1459').bilinen);

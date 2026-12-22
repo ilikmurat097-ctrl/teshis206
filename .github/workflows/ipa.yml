@@ -6,7 +6,7 @@ jobs:
   derle:
     strategy:
       fail-fast: false
-      matrix: { makine: [macos-latest, macos-15-intel] }
+      matrix: { makine: [macos-15-intel] }
     runs-on: ${{ matrix.makine }}
     timeout-minutes: 20
     steps:
