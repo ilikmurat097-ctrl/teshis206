@@ -1,5 +1,5 @@
 const A = require('assert'), O = require('../src/core.js'), D = require('../src/dtc.js'), Sim = require('../src/sim.js');
-const kur = o => { const s = new Sim(Object.assign({ gecikme: 1 }, o)); return [new O.Elm(s), s]; };
+const kur = o => { const s = new Sim(Object.assign({ gecikme: 1 }, o)); const e = new O.Elm(s); e.dinlen = 0; return [e, s]; };
 const at = async (p, k) => { try { await p; } catch (e) { return A.equal(e.kod, k); } A.fail('hata bekleniyordu ' + k); };
 (async () => {
   // elle yazilmis gercek bicimler
@@ -46,8 +46,16 @@ const at = async (p, k) => { try { await p; } catch (e) { return A.equal(e.kod, 
   // karar: yalniz sicak, rolantide ve dogrulanmis veriyle
   const or = Array(10).fill([0.4, -2.4, 3.6, -5.2]), yr = x => O.enjektorYorum(Object.assign({ ornek: or, devir: 820, su: 85, dogru: true, DTC: D }, x));
   A.deepEqual(yr({}).l.map(x => x.sev), [0, 2, 3, 3]); for (const x of [{ dogru: false }, { devir: 0 }, { su: 30 }, { devir: 2000 }, { ornek: [] }]) A(yr(x).neden && yr(x).l.every(y => y.sev === 1)); A.equal(yr({ kodlar: ['P0201'] }).l[0].sev, 3); A.equal(yr({ kodlar: ['P0263'] }).l[0].sev, 2);
+  // 22 Aralik kaydindaki gercek davranis: C8 -> 7F2112, dogrudan adres sessiz, acele baslatma BUS ERROR
+  [e, s] = kur({ psaYol: 'gercek', rolanti: true, oturum: 40, acik: { '32': '1A1F00AA', 'F0': '0102030405060708090A' } }); e.dinlen = 60; await e.baglan({});
+  await at(e.psaAc(), 'PSA_YOK'); A(await e.oku('0C') > 700, 'donus');
+  const tr = await e.tara(); A.equal(tr.adres, 0x10); A.deepEqual(tr.bul.map(x => x.soru), ['2132', '21F0']); A.equal(tr.bul[0].cevap, '61321A1F00AA'); A.equal(tr.bul[1].ikinci, '61F00102030405060708090A'); A(tr.obd['0C'] > 700); A.equal((await e.kodlar()).length, 3);
+  // tarama yalniz okuma komutu gondermeli
+  { const g = []; [e, s] = kur({ psaYol: 'gercek', rolanti: true }); e.log = (y, c) => y === '>' && g.push(c); await e.baglan({}); await e.tara(); A(g.every(c => c === '(kes)' || /^AT/.test(c) || /^(01|21|1A)/.test(c)), g.find(c => !/^(AT|01|21|1A)/.test(c))); }
   // kizdirma egrileri
   const eg = f => Array.from({ length: 150 }, (_, i) => [i * 200, Math.round((f(i / 5) + (i % 3 - 1) * .03) * 10) / 10]), kz = f => O.kizdirmaAnaliz(eg(f), 12.6).tip;
   A.equal(kz(t => t < 2 ? 12.6 : t < 8 ? 11.5 : 12.2), 'akim'); A.equal(kz(t => t < 2 ? 12.6 : 12.2), 'yok'); A.equal(kz(() => 12.6), 'kontak'); A.equal(kz(t => t < 2 ? 12.6 : t < 3 ? 9.5 : 12.3), 'mars'); A.equal(kz(t => t < 2 ? 12.6 : t < 4 ? 11.8 : 14.2), 'calisti'); A(D.bul('P1459').bilinen);
+  // 14:13 testindeki yavas inis: kontak beyinden dogrulanmadan karar yok
+  const yv = Array.from({ length: 150 }, (_, i) => [i * 200, Math.round((13 - Math.min(.3, i / 400)) * 10) / 10]); A.equal(O.kizdirmaAnaliz(yv, 13, false).tip, 'kontak'); A.equal(O.kizdirmaAnaliz(yv, 13, true).tip, 'yok');
   console.log('Cekirdek testleri gecti. Kod sayisi:', Object.keys(D.M).length);
 })().catch(e => { console.error(e); process.exit(1); });

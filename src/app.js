@@ -20,7 +20,7 @@ class Yerel {
 }
 const S = { sek: 'durum', hal: 'yok', demo: false, elm: null, sim: null, bilgi: null, v: {}, volt: null, sasi: null, kod: null, bek: null, don: null, haz: null, rap: null, hata: null, adim: '', is: null, gec: {}, sec: '0C', kay: null, kopuk: 0, aku: null, enj: null, enjHata: null, kiz: null, kizSon: null };
 const ayar = Object.assign({ host: '192.168.0.10', port: 35000, protokol: 'oto' }, depo.al('ayar', {})); let kayitlar = depo.al('kayit', []); const gunluk = [];
-const log = (y, s) => { gunluk.push(new Date().toTimeString().slice(0, 8) + ' ' + y + ' ' + s); if (gunluk.length > 1500) gunluk.shift(); };
+const log = (y, s) => { gunluk.push(new Date().toTimeString().slice(0, 8) + ' ' + y + ' ' + s); if (gunluk.length > 5000) gunluk.shift(); };
 const bekle = ms => new Promise(r => setTimeout(r, ms)), hataMetni = e => ACIKLA[e.kod] || 'Beklenmeyen hata: ' + e.message, fmt = (p, v) => v === null || v === undefined ? '–' : v.toFixed(PID[p][6]).replace('.', ',');
 const DZ = v => v === null || v === undefined ? '–' : (v > 0.04 ? '+' : v < -0.04 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',');
 const V = v => v === null || v === undefined ? '–' : v.toFixed(1).replace('.', ',') + ' V', tarih = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -28,8 +28,8 @@ function adim(t) { S.adim = t; const e = $('#adim'); if (e) e.textContent = t; u
 function ustYaz() { $('#ust').textContent = S.hal === 'bagli' ? (S.demo ? 'Demo araba, gerçek veri değil' : S.kopuk > 2 ? 'Beyin susuyor, kontak açık mı?' : 'Bağlı, ' + (S.elm.can ? 'CAN' : 'K-line')) : S.hal === 'baglaniyor' ? S.adim : 'Bağlı değil'; }
 
 async function baglan(demo) {
-  if (S.hal !== 'yok') return; S.demo = demo; S.hal = 'baglaniyor'; S.hata = null; S.v = {}; S.gec = {}; S.kod = S.bek = S.don = S.haz = S.rap = S.sasi = S.enj = S.enjHata = S.kiz = S.kizSon = null; S.kopuk = 0;
-  S.sim = demo ? new Sim() : null; const elm = S.elm = new Elm(demo ? S.sim : new Yerel(), log); elm.onKopma = () => kopar(ACIKLA.KOPTU); ciz(); yolla({ op: 'uyanik', acik: true });
+  if (S.hal !== 'yok') return; S.demo = demo; S.hal = 'baglaniyor'; S.hata = null; S.v = {}; S.gec = {}; S.kod = S.bek = S.don = S.haz = S.rap = S.sasi = S.enj = S.enjHata = S.kiz = S.kizSon = S.tarama = null; S.kopuk = 0;
+  S.sim = demo ? new Sim() : null; const elm = S.elm = new Elm(demo ? S.sim : new Yerel(), log); if (demo) elm.dinlen = 0; elm.onKopma = () => kopar(ACIKLA.KOPTU); ciz(); yolla({ op: 'uyanik', acik: true });
   try {
     await elm.baglan({ host: ayar.host, port: ayar.port, protokol: demo ? 'oto' : ayar.protokol, adim }); if (S.elm !== elm) return;
     S.hal = 'bagli'; S.volt = await elm.voltaj().catch(() => null); if (S.elm !== elm) return;
@@ -77,6 +77,13 @@ const enjAc = () => gorev('enj', async elm => {
     S.enj = { acik: true, dogru: p.dogru, kanit: p.kanit, ornek: [], x: null, tur: 0, sus: 0, ham: {}, yok: {}, kac: {} };
   } catch (e) { if (e.kod === 'KOPTU') throw e; S.enj = null; S.enjHata = hataMetni(e); }
 });
+/* Enjektor kaydi bilinen yerinde yoksa beynin actigi kayitlar listelenir; sonuc dosya olarak gonderilir. */
+const tara = () => gorev('tara', async elm => {
+  S.taraDur = false; const r = await elm.tara({ adim, surer: () => !S.taraDur && S.elm === elm });
+  const o = Object.keys(r.obd).map(p => PID[p][0] + '=' + fmt(p, r.obd[p]) + ' ' + PID[p][1]).join(', ');
+  S.tarama = ['206 BEYİN TARAMASI  ' + tarih(Date.now()) + (S.demo ? '  (DEMO)' : ''), 'Beyin adresi: ' + r.adres.toString(16).toUpperCase() + (S.taraDur ? '  (yarıda durduruldu)' : ''), 'OBD: ' + o, '', 'Açılan kayıtlar: ' + r.bul.length, ...r.bul.map(x => x.yol + ' | ' + x.soru + ' | ' + x.cevap + (x.ikinci ? ' | ' + x.ikinci : '')), '', '--- Haberleşme ---', ...gunluk].join('\n');
+  S.taraN = r.bul.length;
+});
 const enjSonuc = () => { const e = S.enj; return e && enjektorYorum({ ornek: e.ornek, devir: e.x ? e.x.devir : 0, su: e.C5 ? e.C5.su : S.v['05'], kodlar: [...S.kod || [], ...S.bek || []], dogru: e.dogru, DTC }); };
 /* Kizdirma testi yalniz ATRV kullanir: kontak kapaliyken de calisir, beyne komut gitmez. */
 async function kizTest() {
@@ -88,20 +95,24 @@ async function kizTest() {
     if (S.kiz !== k) return; if (!on.length) throw new ObdError('ZAMAN'); k.bas = on.sort((a, b) => a - b)[on.length >> 1]; k.asama = 'ac'; ciz(); if (S.demo) S.sim.o.kiz = Date.now() + 1500;
     const t1 = Date.now(), sur = S.demo ? 12000 : 30000;
     while (Date.now() - t1 < sur && S.kiz === k) { const v = await olc(); if (v) { k.iz.push([Date.now(), v]); const g = $('#kizG'); if (g) grafik(g, k.iz, Math.floor(k.bas - 2), Math.ceil(k.bas + 1)); } const e = $('#kizK'); if (e) e.textContent = Math.max(0, Math.ceil((sur - Date.now() + t1) / 1000)) + ' sn'; await bekle(40); }
-    if (S.kiz !== k) return; k.son = kizdirmaAnaliz(k.iz, k.bas); k.asama = 'bitti'; S.kizSon = k;
+    if (S.kiz !== k) return; k.asama = 'sor'; ciz();
+    /* Beyin cevap veriyorsa kontak gercekten aciktir; voltajdan tahmin edilmez. */
+    k.kontak = await elm.obdDon().then(() => true, e => { if (e.kod === 'KOPTU') throw e; return false; });
+    if (k.kontak) try { const t = await elm.oku('05'); if (t !== null) k.su = t; } catch (e) { if (e.kod === 'KOPTU') throw e; }
+    if (S.kiz !== k) return; k.son = kizdirmaAnaliz(k.iz, k.bas, k.kontak); k.asama = 'bitti'; S.kizSon = k;
   } catch (e) { if (S.elm === elm) { S.kiz = null; mesaj('Olmadı', hataMetni(e)); } }
   finally {
     if (S.demo && S.sim) S.sim.o.kiz = 0;
-    if (S.elm === elm) { ciz(); await elm.obdDon().catch(() => {}); if (S.elm === elm) { S.is = null; ciz(); } }
+    if (S.elm === elm) { S.is = null; ciz(); }
   }
 }
 function kizYorum(k) {
-  const s = k.son, f = s.fark !== undefined ? s.fark.toFixed(1).replace('.', ',') + ' V' : '', sn = s.sure !== undefined ? s.sure.toFixed(0) + ' sn' : '', sicak = k.su !== undefined && k.su > 40, role = [...S.kod || [], ...S.bek || []].some(c => /^P1(349|35[0-2])$/.test(c));
+  const s = k.son, f = s.fark !== undefined ? s.fark.toFixed(1).replace('.', ',') + ' V' : '', sn = s.sure !== undefined ? s.sure.toFixed(0) + ' sn' : '', bilinmez = k.su === undefined || k.su === null, sicak = !bilinmez && k.su > 40, role = [...S.kod || [], ...S.bek || []].some(c => /^P1(349|35[0-2])$/.test(c));
   return {
     akim: [0, 'Bujilere akım gidiyor', `Voltaj ${sn} boyunca ${f} düştü, sonra toparladı. Röle çekiyor ve bujilerin en az bir kısmı çalışıyor. Tek bir bozuk buji bu testte ayrılamaz, onu direnç ölçümü gösterir.`],
     zayif: [2, 'Zayıf akım', `Yalnız ${f} düşüş var. Bujilerin bir kısmı yanmış olabilir. Her birinin direncini ölç.`],
-    yok: sicak ? [1, 'Karar yok, motor ılık', `Motor ${Math.round(k.su)} °C. Bu sıcaklıkta beyin kızdırmayı kısa tutabilir ya da hiç açmayabilir. Testi sabah soğukken tekrarla.`] : [3, 'Bujilere akım gitmiyor görünüyor', 'Kontak açıldı ama kızdırma yükü görülmedi.' + (role ? ' Kayıtlı röle koduyla uyumlu.' : '') + ' Önce sigorta ve röleye, sonra buji ucunda 12 V’a bak.'],
-    kontak: [1, 'Kontağın açıldığı görülmedi', 'Voltaj hiç değişmedi. Testi tekrarla, uygulama söyleyince kontağı aç.'],
+    yok: bilinmez ? [1, 'Karar yok, motor sıcaklığı okunamadı', 'Kızdırma yükü görülmedi ama motorun soğuk olduğu doğrulanamadı. Testi sabah tekrarla.'] : sicak ? [1, 'Karar yok, motor ılık', `Motor ${Math.round(k.su)} °C. Bu sıcaklıkta beyin kızdırmayı kısa tutabilir ya da hiç açmayabilir. Testi sabah soğukken tekrarla.`] : [3, 'Bujilere akım gitmiyor görünüyor', 'Kontak açık (beyin cevap verdi), motor ' + Math.round(k.su) + ' °C, ama kızdırma yükü görülmedi.' + (role ? ' Kayıtlı röle koduyla uyumlu.' : '') + ' Önce sigorta ve röleye, sonra buji ucunda 12 V’a bak.'],
+    kontak: [1, 'Kontak açılmamış görünüyor', 'Test bitince beyin cevap vermedi. Testi tekrarla, uygulama söyleyince kontağı aç ve sonuna kadar açık bırak.'],
     mars: [1, 'Marşa basılmış', 'Marş düşüşü ölçümü bozdu. Tekrarla, yalnız kontağı aç.'], calisti: [1, 'Motor çalışmış', 'Dinamo devreye girince ölçüm bozulur. Tekrarla, yalnız kontağı aç.'], az: [1, 'Yeterli ölçüm alınamadı', 'Testi tekrarla.']
   }[s.tip];
 }
@@ -220,12 +231,12 @@ const EKR = {
     return `<div class="yigin"><div><h2 id="gAd">${PID[S.sec][0]}</h2><p class="soluk kck">Grafiği değiştirmek için bir değere dokun.</p></div><canvas id="grf" role="img" aria-label="Seçili değerin grafiği"></canvas><button class="${S.kay ? 'ana' : 'yan'}" data-a="kayitAc">${S.kay ? 'Kaydı bitir' : 'Yol kaydı başlat'}</button>${S.kay ? '<p class="soluk kck">Kayıt sürüyor. Sürerken telefona bakma; durunca bitir.</p>' : ''}<div class="olc">${o.map(p => `<button class="ol" data-g="${p}" aria-pressed="${p === S.sec}"${p === S.sec ? ' style="box-shadow:inset 0 0 0 2px var(--amber)"' : ''}><span class="ad">${PID[p][0]}</span><span class="dg" data-p="${p}">–</span> <span class="br">${PID[p][1]}</span><span class="cb" style="display:block"><i data-c="${p}"></i></span></button>`).join('')}</div></div>`;
   },
   silindir() {
-    if (S.is && S.is !== 'kiz') return '<div class="yigin">' + donuyor() + '</div>'; const k = S.kiz, e = S.enj;
-    if (k && k.asama !== 'bitti') return `<div class="yigin"><div class="kutu yigin" style="text-align:center"><h2 role="status">${k.asama === 'kapat' ? 'Kontağı kapat ve bekle' : 'Şimdi kontağı aç, marşa BASMA'}</h2><p id="kizV" style="font-size:46px;font-weight:700;font-variant-numeric:tabular-nums">–</p><p class="soluk" id="kizK"></p></div>${k.asama === 'ac' ? '<canvas id="kizG" role="img" aria-label="Voltaj grafiği"></canvas>' : ''}<button class="yan" data-a="kizDur">Testi durdur</button></div>`;
+    if (S.is && S.is !== 'kiz') return '<div class="yigin">' + donuyor() + (S.is === 'tara' ? '<button class="yan" data-a="taraDur">Taramayı durdur</button>' : '') + '</div>'; const k = S.kiz, e = S.enj;
+    if (k && k.asama !== 'bitti') return `<div class="yigin"><div class="kutu yigin" style="text-align:center"><h2 role="status">${k.asama === 'kapat' ? 'Kontağı kapat ve bekle' : k.asama === 'sor' ? 'Kontak açık kalsın, beyne soruluyor' : 'Şimdi kontağı aç, marşa BASMA'}</h2><p id="kizV" style="font-size:46px;font-weight:700;font-variant-numeric:tabular-nums">–</p><p class="soluk" id="kizK"></p></div>${k.asama === 'ac' ? '<canvas id="kizG" role="img" aria-label="Voltaj grafiği"></canvas>' : ''}<button class="yan" data-a="kizDur">Testi durdur</button></div>`;
     const kodlar = [...S.kod || [], ...S.bek || []], bk = [1, 2, 3, 4].map(n => [n, silindirKod(kodlar, n, ['kizdirma'], DTC)]).filter(x => x[1].length), rk = [...new Set(kodlar)].filter(c => DTC.M[c] && DTC.M[c].konu === 'kizdirma' && !/^\d\. silindir/.test(DTC.M[c].ad));
     let h = '<div class="yigin"><h2>Enjektörler</h2>'; if (S.enjHata) h += `<div class="uy k">${esc(S.enjHata)}</div>`;
     if (e && e.acik) h += `${e.dogru ? '' : `<div class="uy">Peugeot kaydı standart OBD değerleriyle tutmadı (${esc(e.kanit.map(x => x.ad + ' ' + x.obd + ' / ' + x.psa).join(', '))}). Değerler yanlış olabilir. Raporu gönder, düzeltelim.</div>`}<p class="soluk" id="enN" role="status"></p><div class="kutu">${[1, 2, 3, 4].map(n => `<div class="enj"><b>${n}</b><div><div class="ub"><span id="enD${n}">–</span><span><b id="enV${n}">–</b> <span class="soluk kck">mg</span></span></div><div class="cu"><i id="enC${n}"></i></div><p class="soluk kck" id="enA${n}"></p></div></div>`).join('')}</div><p class="soluk kck">1. silindir şanzıman tarafındadır. Artı: beyin ek mazot veriyor. Eksi: kısıyor. 2’ye kadar olağan.</p><div class="kutu"><table>${[['Püskürtülen mazot', 'enM'], ['Rail ölçülen / istenen', 'enR'], ['Mazot sıcaklığı', 'enT'], ['Enjektör sürücüsü (beynin durum bilgisi)', 'enS'], ['Kızdırma rölesi komutu', 'enK']].map(x => `<tr><td class="soluk">${x[0]}</td><td id="${x[1]}">–</td></tr>`).join('')}</table></div><button class="yan" data-a="enjGonder">Raporu gönder</button>`;
-    else h += `<div class="kutu yigin"><p class="soluk">Beynin her silindire yaptığı mazot düzeltmesi anlık okunur. Hiçbir şey değiştirilmez. Motor sıcak ve rölantide olsun.</p><button class="ana" data-a="enjAc">Enjektörleri oku</button>${S.enjHata ? '<button class="yan" data-a="logGonder">Haberleşme kaydını gönder</button>' : ''}</div>`;
+    else h += `<div class="kutu yigin"><p class="soluk">Beynin her silindire yaptığı mazot düzeltmesi anlık okunur. Hiçbir şey değiştirilmez. Motor sıcak ve rölantide olsun.</p><button class="ana" data-a="enjAc">Enjektörleri oku</button>${S.enjHata ? '<button class="yan" data-a="logGonder">Haberleşme kaydını gönder</button>' : ''}</div>` + (S.enjHata || S.tarama ? `<div class="kutu yigin"><h3>Beyin taraması</h3><p class="soluk">${S.tarama ? 'Tarama bitti, açılan kayıt: ' + S.taraN + '. Dosyayı gönder, enjektör değerlerinin yeri oradan bulunur.' : 'Beynin hangi kayıtları açtığı tek tek sorulur, yalnız okuma yapılır. Araç dururken, motor rölantide çalışırken yap. 1–3 dakika sürer.'}</p>${S.tarama ? '<button class="ana" data-a="taraGonder">Tarama dosyasını gönder</button>' : ''}<button class="${S.tarama ? 'yan' : 'ana'}" data-a="tara">${S.tarama ? 'Yeniden tara' : 'Beyni tara'}</button></div>` : '');
     h += '<h2>Kızdırma bujileri</h2>'; if (k) { const y = kizYorum(k); h += `<div class="kutu">${bulHtml([{ sev: y[0], bas: y[1], acik: y[2] }])}</div><canvas id="kizG" role="img" aria-label="Voltaj grafiği"></canvas>`; }
     const bl = [...bk.map(x => ({ sev: 2, bas: x[0] + '. silindir bujisi: ' + x[1].join(', '), acik: 'Beyin bu bujide hata kaydetmiş.' })), ...rk.map(c => ({ sev: 2, bas: c + ' ' + DTC.M[c].ad, acik: 'Röle, sigorta, kablo ya da bujilerin kendisi olabilir.' }))]; if (bl.length) h += `<div class="kutu">${bulHtml(bl)}</div>`;
     return h + `<div class="kutu yigin"><p class="soluk">Beyin bujileri tek tek ölçmez, yalnız röleyi bilir. Bu test, kontak açılınca bujilerin çektiği akımı akü voltajından yakalar.</p><ol style="margin:0;padding-left:22px"><li>Motor soğuk olsun, en iyisi sabah.</li><li>“Kontağı kapat” deyince kapat, bekle.</li><li>“Kontağı aç” deyince aç, marşa basma.</li></ol><button class="ana" data-a="kizTest" ${S.is ? 'disabled' : ''}>${k ? 'Testi tekrarla' : 'Kızdırma testini başlat'}</button></div></div>`;
@@ -277,7 +288,7 @@ function ayarAc() {
   pencere(`<h2>Ayarlar</h2>${kilit ? '<p class="soluk">Değiştirmek için önce bağlantıyı kes.</p>' : ''}<div class="iki"><label>Adaptör adresi<input id="aH" value="${esc(ayar.host)}" inputmode="decimal" ${kilit}></label><label>Port<input id="aP" value="${esc(ayar.port)}" inputmode="numeric" ${kilit}></label></div><label>Protokol<select id="aR" ${kilit}>${[['oto', 'Otomatik (önce 206+)'], ['5', 'KWP hızlı başlatma'], ['4', 'KWP yavaş başlatma'], ['3', 'ISO 9141'], ['6', 'CAN 500k']].map(x => `<option value="${x[0]}"${ayar.protokol === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></label>${kilit ? '' : '<button class="ana" data-a="ayarKaydet">Kaydet</button>'}${S.hal === 'bagli' ? '<button class="yan" data-a="uzman">Uzman ekranı</button>' : ''}<button class="yan" data-a="logGonder" ${gunluk.length ? '' : 'disabled'}>Haberleşme kaydını gönder</button><button class="yan" data-a="kapat">Kapat</button>`);
 }
 const E = {
-  baglan: () => baglan(false), demo: () => baglan(true), kes: () => kopar(), muayene, oku, silSor, sil() { $('#d').close(); sil(); }, kapat: () => $('#d').close(), aku: () => { S.aku = null; akuTest(); }, akuDur() { S.aku = null; }, enjAc, kizTest, kizDur() { S.kiz = null; }, enjGonder: () => paylas('206_enjektor.txt', raporMetni(raporYap())),
+  baglan: () => baglan(false), demo: () => baglan(true), kes: () => kopar(), muayene, oku, silSor, sil() { $('#d').close(); sil(); }, kapat: () => $('#d').close(), aku: () => { S.aku = null; akuTest(); }, akuDur() { S.aku = null; }, enjAc, tara, taraDur() { S.taraDur = true; adim('Durduruluyor'); }, taraGonder: () => paylas('206_tarama.txt', S.tarama), kizTest, kizDur() { S.kiz = null; }, enjGonder: () => paylas('206_enjektor.txt', raporMetni(raporYap())),
   paylasSon: () => paylas('206_rapor.txt', raporMetni(S.rap)), logGonder: () => paylas('206_haberlesme.txt', gunluk.join('\n')),
   kayitAc() { if (S.kay) { kaydiBitir(); ciz(); mesaj('Kayıt bitti', 'Kayıtlar bölümünde bulabilirsin.'); } else { S.kay = { t: Date.now(), satir: [] }; ciz(); } },
   ayarKaydet() { const h = $('#aH').value.trim().replace(/,/g, '.'), p = +$('#aP').value; if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || !(p > 0 && p < 65536)) return mesaj('Adres hatalı', 'Örnek: 192.168.0.10 ve port 35000'); Object.assign(ayar, { host: h, port: p, protokol: $('#aR').value }); depo.koy('ayar', ayar); $('#d').close(); },

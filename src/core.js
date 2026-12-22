@@ -125,7 +125,7 @@ const YOL_CAN = [{ ad: 'can', kur: ['ATSH6A8', 'ATCRA688', 'ATFCSH6A8', 'ATFCSD3
 class Elm {
   constructor(tasima, log) {
     this.t = tasima; this.log = log || (() => {}); this.zincir = Promise.resolve(); this.bekleyen = null; this.buf = '';
-    this.bagli = false; this.can = false; this.hizli = false; this.destek = []; this.onKopma = null; this.psa = null; this.psaMod = false; this._don = null;
+    this.bagli = false; this.can = false; this.hizli = false; this.destek = []; this.onKopma = null; this.psa = null; this.psaMod = false; this.dinlen = 5500; this._don = null;
     this.t.ondata = s => this._veri(s);
     this.t.onclose = () => { const v = this.bagli; this.bagli = false; if (this.bekleyen) this.bekleyen.red(new ObdError('KOPTU')); if (v && this.onKopma) this.onKopma(); };
   }
@@ -227,11 +227,48 @@ class Elm {
   obdDon() {
     if (!this._don) this._don = (async () => {
       this.psaMod = false;
-      await this.at('ATPC', 3000).catch(kopmaysa); await this.at('ATZ', 5000).catch(kopmaysa); await this.at('ATE0', 3000);
+      await this._birak(); await this.at('ATZ', 5000).catch(kopmaysa); await this.at('ATE0', 3000);
       for (const c of [...HAZIRLIK, 'ATSP' + this.protokol]) await this.at(c, 3000);
-      for (let k = 0; ; k++) { try { mesajlar(await this.komut('0100', 12000), '0100').list.length || hataAt('ECU_YOK'); return; } catch (e) { if (e.kod === 'KOPTU' || k) throw e; await this.at('ATPC', 3000).catch(kopmaysa); } }
+      for (let k = 0; ; k++) { try { mesajlar(await this.komut('0100', 12000), '0100').list.length || hataAt('ECU_YOK'); return; } catch (e) { if (e.kod === 'KOPTU' || k > 1) throw e; await this._birak(); } }
     })().finally(() => { this._don = null; });
     return this._don;
+  }
+  /* K-line kurali: beyin eski oturumu 5 sn sessizlikte kapatir. Beklemeden yeni baslatma "BUS ERROR" verir. */
+  async _birak() { await this.at('ATPC', 3000).catch(kopmaysa); if (!this.can && this.dinlen) await new Promise(r => setTimeout(r, this.dinlen)); }
+  /* Beyin taramasi: hangi kayitlar aciliyor, tek tek sorar. Yalniz okuma servisleri: 21, 1A. Sonuc: [{yol, soru, cevap}] */
+  async tara({ adim = () => {}, surer = () => true } = {}) {
+    const bul = [], ham = async (c, ms = 3000) => (await this.komut(c, ms)).replace(/[\r\n]+/g, ' ').trim();
+    const dene = async (yol, soru) => {
+      const { list, hata } = mesajlar(await this.komut(soru, 3000), soru), sv = parseInt(soru.slice(0, 2), 16) + 0x40;
+      const m = list.find(x => x[0] === sv); if (m) { bul.push({ yol, soru, cevap: m.map(hex2).join('') }); return 'var'; }
+      return list.some(x => x[0] === 0x7F) ? 'ret' : hata || 'bos';
+    };
+    const hepsi = async yol => {
+      let bos = 0; for (let i = 0; i < 256 && surer(); i++) {
+        if (i % 8 === 0) adim((yol === 'ortak' ? '1. tur' : '2. tur') + ': kayıt ' + (i + 1) + ' / 256, bulunan ' + bul.length);
+        const r = await dene(yol, '21' + hex2(i)); bos = r === 'var' || r === 'ret' ? 0 : bos + 1; if (bos > 5) return false;
+      } return true;
+    };
+    /* Beynin adresi cevap basligindan okunur, varsayilmaz */
+    adim('Beynin adresi okunuyor'); await this.sor('0100', 12000); await this.at('ATAL', 3000); await this.at('ATH1', 3000);
+    const b = bayt((await ham('0100')).replace(/[^0-9A-F]/g, '')), i = b.indexOf(0xF1); let adres = !this.can && i >= 0 && i < 3 && b[i + 2] === 0x41 ? b[i + 1] : 0x10;
+    await this.at('ATH0', 3000);
+    for (const s of ['1A80', '1A90', '21C801', '21C8FF']) await dene('ortak', s);
+    await hepsi('ortak');
+    adim('Karşılaştırma için ikinci okuma'); const ilk = bul.filter(x => x.yol === 'ortak');
+    if (ilk.length) for (const x of ilk.slice(0, 40)) { const { list } = mesajlar(await this.komut(x.soru, 9000), x.soru); const m = list.find(y => y[0] === parseInt(x.cevap.slice(0, 2), 16)); if (m) x.ikinci = m.map(hex2).join(''); }
+    if (!this.can && surer()) {
+      const ad = hex2(adres);
+      for (const bas of ['81', '82']) {
+        if (!surer()) break; adim('2. tur: beyne doğrudan bağlanılıyor'); this.psaMod = true;
+        await this._birak(); await this.at('ATSP5', 3000); await this.at('ATSH' + bas + ad + 'F1', 3000); const yol = 'adres ' + bas + ad;
+        const r = []; for (const s of ['21C8', '2180', '1A80']) r.push(await dene(yol, s));
+        if (r.some(x => x === 'var' || x === 'ret')) { await hepsi(yol); break; }
+      }
+    }
+    if (this.psaMod) await this.obdDon();
+    const obd = {}; for (const p of ['0C', '05', '23', '0B', '10', '0F']) if (this.destek.includes(p)) try { obd[p] = await this.oku(p); } catch (e) { kopmaysa(e); }
+    return { adres, bul, obd };
   }
   async psaHam(lid, ms = 4000) {
     const m = (await this.sor('21' + lid, ms)).find(x => x[1] === parseInt(lid, 16));
@@ -240,7 +277,7 @@ class Elm {
   async psaOku(lid) { const d = await this.psaHam(lid); return Object.assign(PSA[lid](d), { ham: d.map(hex2).join('') }); }
   async _yolKur(y) {
     if (y.kur.length) this.psaMod = true;
-    for (const c of y.kur) { const r = await this.at(c, 3000); if (/\?/.test(r) && !/^ATFC|^ATII/.test(c)) throw new ObdError('BILINMEYEN'); }
+    for (const c of y.kur) { if (c === 'ATPC') { await this._birak(); continue; } const r = await this.at(c, 3000); if (/\?/.test(r) && !/^ATFC|^ATII/.test(c)) throw new ObdError('BILINMEYEN'); }
     await this.at('ATAL', 3000);
     if (y.ilk) await this.komut(y.ilk, 4000).catch(kopmaysa);
   }
@@ -300,12 +337,13 @@ function enjektorYorum({ ornek = [], devir = 0, su, kodlar = [], dogru, DTC }) {
 }
 /* Kizdirma testi: role cekiliyken bujiler onlarca amper ceker ve aku voltaji duser; role birakinca geri cikar.
    iz: kontak acildiktan sonraki [ms, V] olcumleri. bas: kontak kapaliyken voltaj. */
-function kizdirmaAnaliz(iz, bas) {
+function kizdirmaAnaliz(iz, bas, kontak) {
   if (iz.length < 12) return { tip: 'az' };
   const y = iz.map((p, i) => [p[0], ortanca(iz.slice(Math.max(0, i - 1), i + 2).map(q => q[1]))]), t1 = y[y.length - 1][0];
   const hamMin = Math.min(...iz.map(p => p[1])), son = ortanca(y.filter(p => p[0] > t1 - 3000).map(p => p[1])), min = Math.min(...y.map(p => p[1]));
   if (son > 13.2 && son > bas + 0.5) return { tip: 'calisti' }; if (hamMin < bas - 2.5) return { tip: 'mars' };
-  if (bas - min < 0.15) return { tip: 'kontak' };
+  if (kontak === false) return { tip: 'kontak' };
+  if (kontak !== true && bas - min < 0.15) return { tip: 'kontak' };
   const fark = son - min, esik = min + fark / 2; let ilk = null, bit = null; for (const [t, v] of y) if (v <= esik) { if (ilk === null) ilk = t; bit = t; }
   const sure = (bit - ilk) / 1000;
   return { tip: fark >= 0.35 && sure >= 0.8 ? 'akim' : fark >= 0.2 && sure >= 0.8 ? 'zayif' : 'yok', fark, sure, min, son };

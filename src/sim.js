@@ -22,11 +22,15 @@ class Sim {
   }
   cevap(c) {
     if (c === 'ATZ') { this.baslik = null; this.ilk = true; } if (c === 'ATZ') return '\r\rELM327 v1.5'; if (c === 'ATI') return 'ELM327 v1.5'; if (c === 'ATDPN') return '5'; if (c === 'ATRV') return this.volt().toFixed(1) + 'V';
-    if (c === 'ATPC') { this.ilk = true; return 'OK'; } if (/^ATSH/.test(c)) { this.baslik = c.slice(4); return 'OK'; }
+    if (c === 'ATH1' || c === 'ATH0') { this.bas = c === 'ATH1'; return 'OK'; }
+    if (c === 'ATPC') { if (!this.ilk) this.kapandi = Date.now(); this.ilk = true; return 'OK'; } if (/^ATSH/.test(c)) { this.baslik = c.slice(4); return 'OK'; }
     if (/^AT/.test(c)) return 'OK'; if (!c) return 'STOPPED';
     if (!this.o.kontak || this.o.initHata-- > 0) return 'BUS INIT: ...ERROR';
+    if (this.ilk && this.o.oturum && Date.now() - (this.kapandi || 0) < this.o.oturum) { this.kapandi = Date.now(); return 'INIT...BUS ERROR'; }
     let on = ''; if (this.ilk) { on = 'BUS INIT: ...OK\r'; this.ilk = false; }
     const uygun = this.o.psaYol === 'ortak' ? !this.baslik : this.o.psaYol === 'adres10' && this.baslik === '8210F1';
+    if (this.bas && c === '0100') return on + '86F1104100983B40118C';
+    if (this.o.psaYol === 'gercek' && !this.baslik && /^(21|1A|10)/.test(c)) { const l = c.slice(2, 4), v = c.length === 4 && c[0] === '2' && (this.o.acik || {})[l]; return on + (v ? '61' + l + v : '7F' + c.slice(0, 2) + '12'); }
     if (c.slice(0, 2) === '21') { if (!uygun) return on + 'NO DATA'; const v = this.psa(c.slice(2, 4)); return on + (v ? '61' + c.slice(2, 4) + v : '7F2112'); }
     if (this.baslik) return on + 'NO DATA';
     const m = c.slice(0, 2), p = c.slice(2, 4), kod = (s, l) => { if (!l.length) return s + '000000000000'; const r = []; for (let i = 0; i < l.length; i += 3) r.push(s + l.slice(i, i + 3).join('').padEnd(12, '0')); return r.join('\r'); };
