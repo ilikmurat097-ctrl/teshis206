@@ -2,6 +2,8 @@ name: iPhone uygulamasi
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   derle:
     strategy:
@@ -20,3 +22,10 @@ jobs:
       - run: mkdir Payload && cp -R cikti/Build/Products/Release-iphoneos/Teshis206.app Payload/ && zip -qry Teshis206.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: 'Teshis206-${{ matrix.makine }}', path: Teshis206.ipa, if-no-files-found: error }
+      - name: Surumu yayinla
+        if: startsWith(github.ref, 'refs/tags/v')
+        env: { GH_TOKEN: '${{ github.token }}', R: '${{ github.repository }}', T: '${{ github.ref_name }}' }
+        run: >
+          gh release create "$T" Teshis206.ipa -R "$R" --title "206 Teshis $T"
+          --notes "Peugeot 206+ 1.4 HDi icin iPhone OBD2 uygulamasi. Sideloadly ile kurulur."
+          || gh release upload "$T" Teshis206.ipa -R "$R" --clobber
