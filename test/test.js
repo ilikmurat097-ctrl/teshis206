@@ -31,5 +31,23 @@ const at = async (p, k) => { try { await p; } catch (e) { return A.equal(e.kod, 
   // tablo
   for (const c in D.M) { A(D.G[D.M[c].konu], c); A(D.M[c].ad, c); } A(!D.bul('P0999').bilinen); A.equal(D.bul('C1187').bilinen, false);
   A(O.bulgular({ v: { '0C': 800, '05': 115 }, volt: 12.4, DTC: D })[0].sev === 3); A(O.bulgular({ kodlar: ['P0112', 'P0117', 'P0192'], DTC: D }).some(x => /Birden/.test(x.bas)));
+  // ---- Peugeot kayitlari. Bayt yerleri PSA-RE belgesinden elle kuruldu ----
+  const c8 = O.PSA.C8(O.mesajlar('61 C8 1A 20 00 0F 00 28 00 00 04 00 B1 60 7F D4 00 55 21 00 00 00\r', '21C8').list[0].slice(2));
+  A(Math.abs(c8.devir - 835) < 1 && Math.abs(c8.rail - 251) < 1 && Math.abs(c8.railHedef - 259) < 1); A.deepEqual(c8.duz.map(x => +x.toFixed(1)), [2.3, -1.5, 0, 4]); A.equal(O.surHataMetni(c8.surHata), 'sürme akımı düşük');
+  for (const yol of ['ortak', 'adres10']) {
+    [e, s] = kur({ psaYol: yol, rolanti: true }); await e.baglan({}); const q = await e.psaAc(); A.equal(q.yol.ad, yol); A(q.dogru, JSON.stringify(q.kanit)); A.equal(q.kanit.length, 3);
+    const z = await e.psaOku('C8'); A(Math.abs(z.duz[2] - 3.6) < .2); A((await e.psaOku('C7')).role === false); A(Math.abs((await e.psaOku('C4')).mazotIsi - 38) < 1);
+    // OBD sorusu gelince adaptor kendiliginden donmeli, sonra geri girebilmeli; es zamanli sorular da bozulmamali
+    const w = await Promise.all([e.oku('0C'), e.kodlar(), e.oku('05')]); A(w[0] > 700); A.equal(w[1].length, 3); A(!e.psaMod); await e.psaGir(); A((await e.psaOku('C8')).devir > 700);
+  }
+  [e, s] = kur({ psaYol: 'yok', rolanti: true }); await e.baglan({}); await at(e.psaAc(), 'PSA_YOK'); A.equal((await e.kodlar()).length, 3); A(await e.oku('0C') > 700);
+  [e, s] = kur({ calisiyor: false }); await e.baglan({}); A((await e.psaAc()).dogru);
+  A(!O.psaKarsilastir({ devir: 800, su: 80, rail: 250 }, { devir: 3000, rail: 251 }, { su: 80 }).every(x => x.uyar));
+  // karar: yalniz sicak, rolantide ve dogrulanmis veriyle
+  const or = Array(10).fill([0.4, -2.4, 3.6, -5.2]), yr = x => O.enjektorYorum(Object.assign({ ornek: or, devir: 820, su: 85, dogru: true, DTC: D }, x));
+  A.deepEqual(yr({}).l.map(x => x.sev), [0, 2, 3, 3]); for (const x of [{ dogru: false }, { devir: 0 }, { su: 30 }, { devir: 2000 }, { ornek: [] }]) A(yr(x).neden && yr(x).l.every(y => y.sev === 1)); A.equal(yr({ kodlar: ['P0201'] }).l[0].sev, 3); A.equal(yr({ kodlar: ['P0263'] }).l[0].sev, 2);
+  // kizdirma egrileri
+  const eg = f => Array.from({ length: 150 }, (_, i) => [i * 200, Math.round((f(i / 5) + (i % 3 - 1) * .03) * 10) / 10]), kz = f => O.kizdirmaAnaliz(eg(f), 12.6).tip;
+  A.equal(kz(t => t < 2 ? 12.6 : t < 8 ? 11.5 : 12.2), 'akim'); A.equal(kz(t => t < 2 ? 12.6 : 12.2), 'yok'); A.equal(kz(() => 12.6), 'kontak'); A.equal(kz(t => t < 2 ? 12.6 : t < 3 ? 9.5 : 12.3), 'mars'); A.equal(kz(t => t < 2 ? 12.6 : t < 4 ? 11.8 : 14.2), 'calisti'); A(D.bul('P1459').bilinen);
   console.log('Cekirdek testleri gecti. Kod sayisi:', Object.keys(D.M).length);
 })().catch(e => { console.error(e); process.exit(1); });

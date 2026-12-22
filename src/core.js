@@ -18,7 +18,8 @@ const ACIKLA = {
   AG: 'Adaptöre ulaşılamadı. iPhone’un Wi-Fi ayarından OBD ağına bağlı olduğunu kontrol et.',
   ADAPTOR: 'Bağlanıldı ama karşıdaki cihaz ELM327 gibi cevap vermiyor. Adres ve portu kontrol et.',
   RED: 'Beyin bu isteği reddetti.', MOTOR_ACIK: 'Motor çalışıyor. Silmek için motoru durdur, kontağı açık bırak.',
-  YASAK: 'Bu komut kapalı.'
+  YASAK: 'Bu komut kapalı.',
+  PSA_YOK: 'Beyin, Peugeot’ya özel enjektör verisini bu adaptör üzerinden vermedi. Normal arıza okuma etkilenmez.'
 };
 
 function ayikla(ham, cmd) {
@@ -98,10 +99,33 @@ function hazirlik(d) { // 0101
   return { lamba: !!(A & 128), adet: A & 127, dizel, testler: t };
 }
 
+/* ---- Peugeot'ya ozel motor kayitlari (Bosch EDC16, 1.4 HDi DV4) ----
+   Kaynak: github.com/prototux/PSA-RE, diag/AEE2001.full/CMM/EDC16C3DV4. Yalniz okuma (21 xx).
+   Belgedeki n. bayt = d[n-1]; d, "61 xx" sonrasidir. */
+const HAZIRLIK = ['ATL0', 'ATS0', 'ATH0', 'ATAT1', 'ATST64'];
+const PSA_UZ = { C8: 17, C7: 15, C5: 4, C4: 22 };
+const PSA = {
+  C8: d => ({ devir: d[0] * 32.1255, rail: d[1] * 7.8431, mazot: d[3] * 0.3922, surHata: d[8], duz: [10, 11, 12, 13].map(i => d[i] * 0.0471 - 6), railHedef: d[16] * 7.8431 }),
+  C7: d => ({ devir: d[0] * 32.1255, aku: d[1] * 0.1004, egrKomut: d[13] * 0.3922, role: !!(d[14] & 1) }),
+  C5: d => ({ su: d[3] * 0.9961 - 40 }),
+  C4: d => ({ mazotIsi: d[21] * 0.9961 - 40 })
+};
+const SUR_HATA = [[1, 'sürme voltajı yüksek'], [2, 'sürme voltajı düşük'], [4, 'sürme akımı düşük'], [8, 'sürme akımı yüksek'], [16, 'sürme süresi kısa'], [64, 'püskürtme dışında akım var'], [128, 'sürme süresi uzun']];
+const surHataMetni = b => SUR_HATA.filter(x => b & x[0]).map(x => x[1]).join(', ');
+/* Beyne ulasma yollari, en zararsizdan baslar. 82 10 F1: 2 baytlik istek, hedef motor beyni, gonderen cihaz. */
+const YOL_K = [
+  { ad: 'ortak', kur: [] },
+  { ad: 'adres10', kur: ['ATSH8210F1'] },
+  { ad: 'adres10-hizli', kur: ['ATPC', 'ATSP5', 'ATSH8210F1'] },
+  { ad: 'adres10-yavas', kur: ['ATPC', 'ATSP4', 'ATIIA10', 'ATSH8210F1'] },
+  { ad: 'can500', kur: ['ATPC', 'ATSP6', 'ATSH6A8', 'ATCRA688', 'ATFCSH6A8', 'ATFCSD300000', 'ATFCSM1'], ilk: '81' }
+];
+const YOL_CAN = [{ ad: 'can', kur: ['ATSH6A8', 'ATCRA688', 'ATFCSH6A8', 'ATFCSD300000', 'ATFCSM1'], ilk: '81' }, ...YOL_K.slice(2, 4)];
+
 class Elm {
   constructor(tasima, log) {
     this.t = tasima; this.log = log || (() => {}); this.zincir = Promise.resolve(); this.bekleyen = null; this.buf = '';
-    this.bagli = false; this.can = false; this.hizli = false; this.destek = []; this.onKopma = null;
+    this.bagli = false; this.can = false; this.hizli = false; this.destek = []; this.onKopma = null; this.psa = null; this.psaMod = false; this._don = null;
     this.t.ondata = s => this._veri(s);
     this.t.onclose = () => { const v = this.bagli; this.bagli = false; if (this.bekleyen) this.bekleyen.red(new ObdError('KOPTU')); if (v && this.onKopma) this.onKopma(); };
   }
@@ -127,7 +151,9 @@ class Elm {
   }
   async at(cmd, ms) { return ayikla(await this.komut(cmd, ms), cmd).join(' '); }
   async sor(cmd, ms) {
-    const { list, hata } = mesajlar(await this.komut(cmd, ms), cmd), sv = parseInt(cmd.slice(0, 2), 16);
+    const sv = parseInt(cmd.slice(0, 2), 16);
+    if (sv < 0x10 && (this.psaMod || this._don)) await this.obdDon();
+    const { list, hata } = mesajlar(await this.komut(cmd, ms), cmd);
     const iyi = list.filter(m => m[0] === sv + 0x40); if (iyi.length) return iyi;
     if (list.some(m => m[0] === 0x7F)) throw new ObdError('RED');
     throw new ObdError(hata || 'VERI_YOK');
@@ -139,7 +165,7 @@ class Elm {
     let kim = ''; try { kim = await this.at('ATZ', 5000); } catch (e) { if (e.kod === 'KOPTU') throw e; }
     let e0 = ''; try { e0 = await this.at('ATE0', 3000); } catch (e) { if (e.kod === 'KOPTU') throw e; }
     if (!/OK|ELM/.test(e0 + kim)) throw new ObdError('ADAPTOR');
-    for (const c of ['ATL0', 'ATS0', 'ATH0', 'ATAT1', 'ATST64']) await this.at(c, 3000);
+    for (const c of HAZIRLIK) await this.at(c, 3000);
     if (!/ELM|OBD|V\d/.test(kim)) kim = await this.at('ATI', 3000);
     this.kimlik = (kim.match(/(ELM|OBD)[^ ]* ?V?[\d.A-Z]*/) || [kim])[0];
     const dene = protokol === 'oto' ? ['5', '5', '4', '0'] : [protokol, protokol];
@@ -197,9 +223,93 @@ class Elm {
     const d = await this.oku('0C'); if (d === null) throw new ObdError('VERI_YOK'); if (d > 0) throw new ObdError('MOTOR_ACIK');
     await this.sor('04', 10000); return true;
   }
+  /* Adaptoru normal OBD ayarina dondurur. Ayni anda iki kez calismaz. */
+  obdDon() {
+    if (!this._don) this._don = (async () => {
+      this.psaMod = false;
+      await this.at('ATPC', 3000).catch(kopmaysa); await this.at('ATZ', 5000).catch(kopmaysa); await this.at('ATE0', 3000);
+      for (const c of [...HAZIRLIK, 'ATSP' + this.protokol]) await this.at(c, 3000);
+      for (let k = 0; ; k++) { try { mesajlar(await this.komut('0100', 12000), '0100').list.length || hataAt('ECU_YOK'); return; } catch (e) { if (e.kod === 'KOPTU' || k) throw e; await this.at('ATPC', 3000).catch(kopmaysa); } }
+    })().finally(() => { this._don = null; });
+    return this._don;
+  }
+  async psaHam(lid, ms = 4000) {
+    const m = (await this.sor('21' + lid, ms)).find(x => x[1] === parseInt(lid, 16));
+    if (!m) throw new ObdError('VERI_YOK'); const d = m.slice(2); if (d.length < PSA_UZ[lid]) throw new ObdError('BOZUK'); return d;
+  }
+  async psaOku(lid) { const d = await this.psaHam(lid); return Object.assign(PSA[lid](d), { ham: d.map(hex2).join('') }); }
+  async _yolKur(y) {
+    if (y.kur.length) this.psaMod = true;
+    for (const c of y.kur) { const r = await this.at(c, 3000); if (/\?/.test(r) && !/^ATFC|^ATII/.test(c)) throw new ObdError('BILINMEYEN'); }
+    await this.at('ATAL', 3000);
+    if (y.ilk) await this.komut(y.ilk, 4000).catch(kopmaysa);
+  }
+  /* Ekrana donunce bilinen yolu yeniden kurar */
+  async psaGir() { if (this._don) await this._don; if (!this.psa) throw new ObdError('PSA_YOK'); if (this.psa.yol.kur.length && !this.psaMod) await this._yolKur(this.psa.yol); }
+  /* Enjektor kaydina giden yolu bulur, sonra cozumu standart OBD degerleriyle karsilastirip dogrular. */
+  async psaAc({ tercih, adim = () => {} } = {}) {
+    adim('Karşılaştırma değerleri okunuyor'); const o = {};
+    for (const [k, p] of [['su', '05'], ['rail', '23'], ['devir', '0C']]) if (this.destek.includes(p)) try { o[k] = await this.oku(p); } catch (e) { kopmaysa(e); }
+    let yollar = this.can ? YOL_CAN : YOL_K; yollar = [...yollar.filter(y => y.ad === tercih), ...yollar.filter(y => y.ad !== tercih)];
+    let bulunan = null;
+    for (let i = 0; i < yollar.length && !bulunan; i++) {
+      const y = yollar[i]; adim('Enjektör kaydı aranıyor, yol ' + (i + 1) + ' / ' + yollar.length);
+      try {
+        await this._yolKur(y);
+        try { await this.psaHam('C8', 9000); }
+        catch (e) { if (e.kod !== 'RED') throw e; await this.sor('10C0', 4000).catch(kopmaysa); await this.psaHam('C8', 5000); }
+        bulunan = y;
+      } catch (e) { kopmaysa(e); }
+    }
+    if (!bulunan) { if (this.psaMod) await this.obdDon(); throw new ObdError('PSA_YOK'); }
+    this.psa = { yol: bulunan, dogru: false, kanit: [] };
+    adim('Okunan değerler doğrulanıyor');
+    const c8 = await this.psaOku('C8'), c5 = await this.psaOku('C5').catch(e => { kopmaysa(e); return null; });
+    this.psa.kanit = psaKarsilastir(o, c8, c5); this.psa.dogru = this.psa.kanit.length >= 2 && this.psa.kanit.every(x => x.uyar);
+    return this.psa;
+  }
   kapat() { this.bagli = false; this.t.close(); }
 }
 
+function kopmaysa(e) { if (e.kod === 'KOPTU') throw e; return null; }
+function hataAt(k) { throw new ObdError(k); }
+/* Iki ayri yoldan okunan ayni buyukluk tutuyorsa bayt sirasi bu beyin icin dogrudur. */
+function psaKarsilastir(o, c8, c5) {
+  const r = [], ekle = (ad, a, b, pay, br) => { if (a !== undefined && a !== null) r.push({ ad, obd: Math.round(a), psa: Math.round(b), br, uyar: Math.abs(a - b) <= pay }); };
+  ekle('Motor devri', o.devir, c8.devir, o.devir ? 160 : 35, 'd/dk'); ekle('Rail basıncı', o.rail, c8.rail, o.devir ? 60 : 25, 'bar');
+  if (c5) ekle('Su sıcaklığı', o.su, c5.su, 4, '°C');
+  return r;
+}
+const ortanca = l => { const s = [...l].sort((a, b) => a - b), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+/* Silindire ait kayitli kodlar, ada gore: "2. silindir ..." */
+function silindirKod(kodlar, no, konular, DTC) { return kodlar.filter(k => { const m = DTC.M[k]; return m && konular.includes(m.konu) && m.ad.startsWith(no + '. silindir'); }); }
+/* 4 enjektor icin karar. ornek: rolantide toplanmis [d1,d2,d3,d4] listesi.
+   Esikler servis pratigidir: 2'ye kadar olagan, 3 ustu supheli, 5 Peugeot cihazinin kabul siniri. */
+function enjektorYorum({ ornek = [], devir = 0, su, kodlar = [], dogru, DTC }) {
+  const neden = !dogru ? 'Okunan kayıt doğrulanamadı, karar vermiyorum.' : !(devir > 300) ? 'Motor çalışmıyor. Düzeltmeler ancak rölantide anlamlıdır.' : devir > 1100 ? 'Gazı bırak, karar rölantide verilir.' : su !== undefined && su < 60 ? 'Motor soğuk (' + Math.round(su) + ' °C). Kesin karar için 60 °C üstünü bekle.' : ornek.length < 8 ? 'Ölçüm toplanıyor.' : null;
+  const l = [1, 2, 3, 4].map(no => {
+    const v = ornek.length ? ortanca(ornek.map(o => o[no - 1])) : null, dv = silindirKod(kodlar, no, ['enj'], DTC), dn = silindirKod(kodlar, no, ['denge', 'tekleme'], DTC);
+    if (dv.length) return { no, v, sev: 3, durum: 'Devre arızası', acik: dv.join(', ') + ' kayıtlı. Soketi ve kabloyu motor kapalıyken kontrol et.' };
+    if (neden || v === null) return { no, v, sev: dn.length ? 2 : 1, durum: dn.length ? 'Kod var' : 'Karar yok', acik: dn.length ? dn.join(', ') + ' kayıtlı.' : '' };
+    const a = Math.abs(v), yon = v > 0 ? 'Beyin bu silindire ek mazot veriyor: enjektör az püskürtüyor ya da kompresyon düşük olabilir.' : 'Beyin bu silindirin mazotunu kısıyor: enjektör fazla püskürtüyor ya da kaçırıyor olabilir.';
+    if (a < 2 && !dn.length) return { no, v, sev: 0, durum: 'Normal', acik: '' };
+    if (a < 3) return { no, v, sev: 2, durum: 'İzle', acik: (a < 2 ? '' : yon) + (dn.length ? ' ' + dn.join(', ') + ' kayıtlı.' : '') };
+    return { no, v, sev: 3, durum: a >= 5 ? 'Sınırda, arızalı olabilir' : 'Şüpheli', acik: yon + ' Geri dönüş testi yap.' };
+  });
+  return { neden, l };
+}
+/* Kizdirma testi: role cekiliyken bujiler onlarca amper ceker ve aku voltaji duser; role birakinca geri cikar.
+   iz: kontak acildiktan sonraki [ms, V] olcumleri. bas: kontak kapaliyken voltaj. */
+function kizdirmaAnaliz(iz, bas) {
+  if (iz.length < 12) return { tip: 'az' };
+  const y = iz.map((p, i) => [p[0], ortanca(iz.slice(Math.max(0, i - 1), i + 2).map(q => q[1]))]), t1 = y[y.length - 1][0];
+  const hamMin = Math.min(...iz.map(p => p[1])), son = ortanca(y.filter(p => p[0] > t1 - 3000).map(p => p[1])), min = Math.min(...y.map(p => p[1]));
+  if (son > 13.2 && son > bas + 0.5) return { tip: 'calisti' }; if (hamMin < bas - 2.5) return { tip: 'mars' };
+  if (bas - min < 0.15) return { tip: 'kontak' };
+  const fark = son - min, esik = min + fark / 2; let ilk = null, bit = null; for (const [t, v] of y) if (v <= esik) { if (ilk === null) ilk = t; bit = t; }
+  const sure = (bit - ilk) / 1000;
+  return { tip: fark >= 0.35 && sure >= 0.8 ? 'akim' : fark >= 0.2 && sure >= 0.8 ? 'zayif' : 'yok', fark, sure, min, son };
+}
 /* Uzman ekrani: yalniz okuma komutlari. Yazma, kodlama, silme buradan gitmez. */
 function guvenliMi(c) {
   c = c.replace(/ /g, '').toUpperCase();
@@ -240,11 +350,11 @@ function bulgular({ kodlar = [], bekleyen = [], v = {}, volt = null, DTC }) {
     if (say(x => x.elektrik) >= 3) ekle(2, 'Birden çok sensör aynı anda hata veriyor', 'Hepsinin birden bozulması zor. Parça almadan önce akü, şase bağlantıları, motor tesisatı ve 5 V beslemeye bak.');
     if (hepsi.some(k => ['P0087', 'P1113', 'P0093', 'P0094'].includes(k)) && hepsi.some(k => /^P026[369]|^P0272/.test(k)))
       ekle(2, 'Basınç düşük ve bir silindir dengesiz', 'İkisi birlikte gelince önce o silindirin enjektöründen geri dönüş kaçağına bak.');
-    if (hepsi.some(k => ['P0401', 'P0402', 'P0409', 'P0490', 'P1461'].includes(k)) && hepsi.some(k => /^P010[0-4]$/.test(k)))
+    if (hepsi.some(k => ['P0401', 'P0402', 'P0409', 'P0490', 'P1459', 'P1461'].includes(k)) && hepsi.some(k => /^P010[0-4]$/.test(k)))
       ekle(2, 'EGR ve hava ölçer birlikte hata veriyor', 'Beyin EGR’yi hava ölçerden hesaplar. EGR almadan önce hava ölçeri ve emme hortumlarını kontrol et.');
   }
   return r.sort((a, b) => b.sev - a.sev);
 }
-const X = { Elm, ObdError, ACIKLA, PID, mesajlar, dtcCoz, dtcListe, pidCoz, hazirlik, guvenliMi, bulgular };
+const X = { Elm, ObdError, ACIKLA, PID, mesajlar, dtcCoz, dtcListe, pidCoz, hazirlik, guvenliMi, bulgular, PSA, psaKarsilastir, surHataMetni, silindirKod, enjektorYorum, kizdirmaAnaliz };
 if (typeof module !== 'undefined') module.exports = X; g.OBD = X;
 })(typeof window !== 'undefined' ? window : globalThis);

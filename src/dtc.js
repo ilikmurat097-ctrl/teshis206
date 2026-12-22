@@ -249,6 +249,7 @@ P1368|enj|3. silindir piezo enjektör
 P1369|enj|4. silindir piezo enjektör
 P1403|isitici|Ek ısıtıcı 1 devresi
 P1404|isitici|Ek ısıtıcı 2 devresi
+P1459|egrelk|EGR konum bilgisi hatalı, valf sıkışmış olabilir
 P1461|egrelk|EGR valf konumu sınır dışında
 P1602|lamba|Kızdırma lambası devresi
 P1606|lamba|Arıza lambası devresi
